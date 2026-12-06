@@ -51,3 +51,33 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
 - **Date:** 2026-12-06
 - **Context:** Section 18 requires recording resulting commit hashes in `COMMIT_HISTORY.md` and `STATUS.md` while strictly forbidding history rewriting (`--amend` / force-push).
 - **Decision:** Create each phase's deliverable commit first, then immediately record the resulting commit hash in `COMMIT_HISTORY.md` and `STATUS.md` via a lightweight follow-up register commit (never `--amend`), reporting both hashes cleanly in the phase checkpoint report.
+
+### M-0006 — Pre-Modernization Baseline Separation (`MOD-0001` Resolution)
+- **Date:** 2026-12-06 (Phase 01)
+- **Context:** Pre-existing uncommitted work from 2026-11-05 (audit + rewrite) and 2026-11-10/11 (visual styling pass) sat on `main` (`94631d5`).
+- **Decision:** Preserve those changes in two categorized baseline commits (`b37949f` for historical audit docs; `ebcfdb5` for application/test/icon baseline), explicitly documented as predating this modernization program. Exclude `.claude/launch.json` as untracked local tooling without deleting it.
+
+### M-0007 — Flat, Concrete Rust Service Modules & Structured `StudioError`
+- **Date:** 2026-12-06 (Phase 01)
+- **Context:** Backend commands return opaque `String` errors, run blocking I/O on the main Tauri thread, and bundle mixed responsibilities into `lib.rs`, `discovery.rs`, and `jobs.rs`.
+- **Decision:** Organize `src-tauri/src/` into flat, readable modules (`error.rs`, `config.rs`, `models.rs`, `store.rs`, `services/`, `commands/`) using a single serializable `StudioError` (`{ code, message, detail? }`) and `spawn_blocking` for I/O. Avoid unnecessary trait hierarchies or premature stubs for Phases 05–09. Preserve atomic `Store` and Win32 `ProcessTree`.
+
+### M-0008 — Event-Driven Operation Propagation Replacing Unconditional 850ms Polling
+- **Date:** 2026-12-06 (Phase 01)
+- **Context:** `use-workspace.ts` polls `list_operations` every 850ms unconditionally, triggering synchronous `fs::read("studio.json")` and React re-renders while idle.
+- **Decision:** In Phases 02–03, cache `Store` reads by `(mtime, len)`, push richer `"studio-operation-updated"` / `"studio-operation-finished"` payloads from Rust, limit safety reconciliation polling strictly to active jobs (`2500ms`), and detect external registry edits via explicit Refresh + debounced window-focus fingerprint checks.
+
+### M-0009 — Modular Pure CSS Architecture (Drop Unused Tailwind Plugin & Legacy shadcn Wrappers)
+- **Date:** 2026-12-06 (Phase 01)
+- **Context:** All 15 `src/components/ui/*` components have zero active imports, `src/App.css` (3,524 lines) never imports Tailwind, and `@tailwindcss/vite` adds unused build overhead.
+- **Decision:** Preserve the current stone/charcoal + sage design tokens, decompose `src/App.css` along its existing 13 clean sections into `src/styles/*.css`, remove `src/components/ui/*` + 17 verified unused npm packages in Phase 03, and avoid introducing a competing component library (keep `radix-ui` `Dialog` and `lucide-react`).
+
+### M-0010 — Typed Desktop Route Registry Modeled on `UI_GPUI/src/app/`
+- **Date:** 2026-12-06 (Phase 01)
+- **Context:** `App.tsx` uses ad-hoc string state routing and `react-router-dom` is unused.
+- **Decision:** Remove unused `react-router-dom` in Phase 03 and adopt a centralized typed `StudioRoute` registry (`src/app/routes.ts`) with `AppShell` + global shortcuts (`Ctrl+K`, `Ctrl+1..N`, `Ctrl+,`), directly translating `Pinora_Templat/UI_GPUI/src/app/` principles into idiomatic React + TypeScript.
+
+### M-0011 — Allowlisted Backend External URL Opener Over Broad WebView `plugin-opener`
+- **Date:** 2026-12-06 (Phase 01)
+- **Context:** `tauri-plugin-opener` and `@tauri-apps/plugin-opener` are currently unused; Phases 05–06 will need read-only links to GitHub pages.
+- **Decision:** Remove unused `tauri-plugin-opener` in Phase 02 and `@tauri-apps/plugin-opener` in Phase 03. When Phase 05 introduces GitHub links, expose a narrow Rust backend command that validates `https://github.com/...` URLs before invoking the OS browser, keeping WebView capabilities strictly minimal.

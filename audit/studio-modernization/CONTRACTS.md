@@ -1,7 +1,7 @@
 # Pinora Studio — Verified Contracts & Metadata Schemas
 
-Last verified: 2026-12-06 (Phase 00)  
-Verified directly against `pinora_studio` working tree, `pinora_cli/src/*`, and `Pinora_Templat/*`.
+Last verified: 2026-12-06 (Phase 01)  
+Verified directly against `pinora_studio` (`ebcfdb5`), `pinora_cli/src/*`, and `Pinora_Templat/*`.
 
 ## 1. Project Identification & Registry Contracts (CLI-Owned, Studio Read-Only)
 
@@ -24,7 +24,7 @@ Verified directly against `pinora_studio` working tree, `pinora_cli/src/*`, and 
     }
   ]
   ```
-- **Important implementation nuance verified against `pinora_cli/src/commands/create.rs`:** In the refactored CLI, `ProjectConfig` inside a generated project uses **relative** paths (`"Firmware"`, `"UI"`), whereas registry entries historically or in some paths can carry absolute paths used as hints for ancestor discovery (`discovery.rs::registry_root` walks up to 30 ancestors looking for `.pinora/project_config.json`). Wait — verify in Phase 07/08 how `pinora_cli/src/commands/create.rs` populates the registry entry's `firmware_path` / `ui_path` (lines 120-166) vs local `.pinora/project_config.json`.
+- **Verified implementation behavior (`pinora_cli/src/commands/create.rs:91-103, 137-141`):** Inside each generated project, `.pinora/project_config.json` stores **relative** paths (`"Firmware"`, `"UI"`) so the project directory is relocatable. When registering the project into `esp_rust_projects.json`, the CLI clones the config and writes **operational absolute paths** (`root.join("Firmware")`, `root.join("UI")`). Studio's `discovery::registry_root` uses those absolute paths as ancestor-walk hints to locate and verify `.pinora/project_config.json`.
 
 ### 1.2 Project-Level CLI Config (`.pinora/project_config.json`)
 - **Source of truth:** `pinora_cli/src/project_config.rs:8`, `src-tauri/src/discovery.rs:36-48`
@@ -106,6 +106,12 @@ Verified directly against `pinora_studio` working tree, `pinora_cli/src/*`, and 
 - **Verified in:** `pinora_cli/src/progress.rs`, `src-tauri/src/jobs.rs:434-439`, `src/lib/workspace.ts:30-37`
 - **Fields:** `{ task: string, stage: "Started"|"Step"|"Finished"|"Failed"|"Complete", message: string, detail?: string | null, step: u64, total: u64 }`
 - **Semantics:** Non-JSON stdout lines are retained as raw log lines; `total == 0` renders indeterminate progress; process exit status (not `Finished` event) is authoritative for completion.
+
+### 3.4 Planned Phase 02 IPC Contract Extensions (Not Yet Implemented)
+- **Structured errors:** Commands will return `StudioError` serialized as `{ code: string, message: string, detail?: string }` (frontend `bridge.ts` will accept both structured errors and legacy strings).
+- **Runtime capabilities:** New `runtime_capabilities` command (or field on `Workspace`) exposing `{ supports_tree_stop: boolean, platform: string }` to eliminate `navigator.userAgent` platform sniffing in `Activity.tsx`.
+- **Operation push events:** `"studio-operation-updated"` (payload: `Operation`) and `"studio-operation-finished"` (payload: `{ id, action, status, project_key }`) to eliminate idle 850ms `list_operations` polling.
+- **Workspace fingerprint:** Lightweight `workspace_fingerprint` check (mtime/size of `esp_rust_projects.json` + `studio.json`) for debounced focus reconciliation.
 
 ## 4. Tauri Capabilities & Security Contract
 - **`src-tauri/capabilities/default.json`:** Main window permits only `core:default`, `dialog:allow-open`, and `clipboard-manager:allow-write-text`.

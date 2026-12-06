@@ -1,7 +1,8 @@
 # Pinora Studio — Current Architecture Overview
 
-Last verified: 2026-12-06 (Phase 00)  
-Base commit: `94631d5991f55f411e51d29b274c9e94d03ae3f0` + preserved uncommitted working tree
+Last verified: 2026-12-06 (Phase 01)  
+Baseline commits: `b37949f` (historical audit docs) & `ebcfdb5` (pre-modernization application working tree)  
+Target modernization architecture plans: [Phase 01 Backend & Frontend Plans](phases/phase-01-architecture-assessment/BACKEND_AND_FRONTEND_PLANS.md)
 
 ## 1. High-Level System Architecture
 
@@ -12,7 +13,7 @@ flowchart LR
         Hook["lib/use-workspace.ts (WorkspaceController, Event Sub + 850ms Poll)"]
         Bridge["lib/bridge.ts + lib/workspace.ts (Tauri IPC + Zod Schemas)"]
         Views["components/studio/* (Portfolio, ProjectWorkspace, Activity, Settings, CreateProject)"]
-        CSS["App.css (3,045 lines, hand-written tokens + styles)"]
+        CSS["App.css (3,524 lines / 3,045 non-empty, hand-written tokens + styles)"]
     end
 
     subgraph Backend["Tauri 2 + Rust (src-tauri/src/)"]
@@ -79,7 +80,7 @@ flowchart LR
 | `components/studio/Settings.tsx` | 84 | 2,109 | Preferences form, theme selector, toolchain diagnostics, store path display | Compressed 2,109-char line; `draft` state not synced if external settings change |
 | `components/studio/Primitives.tsx` | 67 | 435 | Shared badges/pills/tiles/error/copy/progress controls | Clean concept, compressed formatting |
 | `components/studio/StudioDialog.tsx` | 20 | 513 | Radix Dialog wrapper | Thin and clean |
-| `App.css` | 3,045 | 237 | Entire application design system, tokens, layout, responsive rules | 62 KB monolith; does not use Tailwind despite Tailwind v4 being installed in `package.json` & `vite.config.ts` |
+| `App.css` | 3,524 (3,045 non-empty) | 237 | Entire application design system, tokens, layout, responsive rules | 62 KB monolith with 13 well-bounded sections and almost zero dead classes; does not use Tailwind despite `@tailwindcss/vite` being active in `vite.config.ts` |
 | `components/ui/*` (15 files), `theme-provider.tsx`, `lib/utils.ts`, `assets/react.svg` | ~1,200 | — | Legacy shadcn/ui components from pre-Nov-5 app | **0 active imports** in the running Studio app; drags ~12 unused npm dependencies into `package.json` |
 
 ## 4. Ecosystem Expansion Target (Phases 05–09 Preview)
