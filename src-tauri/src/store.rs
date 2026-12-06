@@ -7,35 +7,116 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     sync::Mutex,
+    time::UNIX_EPOCH,
 };
+
+/// Lightweight filesystem stamp used to validate whether `studio.json` changed on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileStamp {
+    Missing,
+    Present {
+        modified_secs: u64,
+        modified_nanos: u32,
+        len: u64,
+    },
+}
+
+impl FileStamp {
+    pub fn for_path(path: &Path) -> StudioResult<Self> {
+        match fs::metadata(path) {
+            Ok(meta) => {
+                let modified = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .unwrap_or_default();
+                Ok(Self::Present {
+                    modified_secs: modified.as_secs(),
+                    modified_nanos: modified.subsec_nanos(),
+                    len: meta.len(),
+                })
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::Missing),
+            Err(e) => {
+                Err(StudioError::io(format!("Cannot stat {}: {e}", path.display())).with_detail(e))
+            }
+        }
+    }
+
+    pub fn token(self) -> String {
+        match self {
+            Self::Missing => "missing".into(),
+            Self::Present {
+                modified_secs,
+                modified_nanos,
+                len,
+            } => format!("{modified_secs}.{modified_nanos}:{len}"),
+        }
+    }
+}
+
+struct CachedStore {
+    stamp: FileStamp,
+    data: StudioStore,
+}
+
+#[derive(Default)]
+struct StoreState {
+    cache: Option<CachedStore>,
+    disk_reads: u64,
+}
 
 pub struct Store {
     pub path: PathBuf,
-    lock: Mutex<()>,
+    state: Mutex<StoreState>,
 }
 
 impl Store {
     pub fn new(path: PathBuf) -> Self {
         Self {
             path,
-            lock: Mutex::new(()),
+            state: Mutex::new(StoreState::default()),
         }
     }
 
+    /// Returns the number of full disk reads performed by this `Store` instance
+    /// (useful for verifying cache hit behavior in tests and diagnostics).
+    pub fn disk_read_count(&self) -> u64 {
+        self.state.lock().map(|s| s.disk_reads).unwrap_or(0)
+    }
+
+    pub fn stamp(&self) -> StudioResult<FileStamp> {
+        FileStamp::for_path(&self.path)
+    }
+
     pub fn read(&self) -> StudioResult<StudioStore> {
-        let _guard = self
-            .lock
+        let mut guard = self
+            .state
             .lock()
             .map_err(|e| StudioError::internal("Studio store lock poisoned").with_detail(e))?;
-        read(&self.path)
+        let current_stamp = FileStamp::for_path(&self.path)?;
+        if let Some(cached) = &guard.cache {
+            if cached.stamp == current_stamp {
+                return Ok(cached.data.clone());
+            }
+        }
+        // Invalidate prior cache before reading so corruption or external errors fail closed.
+        guard.cache = None;
+        guard.disk_reads += 1;
+        let data = read(&self.path)?;
+        guard.cache = Some(CachedStore {
+            stamp: current_stamp,
+            data: data.clone(),
+        });
+        Ok(data)
     }
 
     pub fn update<T>(
         &self,
         change: impl FnOnce(&mut StudioStore) -> StudioResult<T>,
     ) -> StudioResult<T> {
-        let _guard = self
-            .lock
+        let mut guard = self
+            .state
             .lock()
             .map_err(|e| StudioError::internal("Studio store lock poisoned").with_detail(e))?;
         let parent = self
@@ -68,6 +149,9 @@ impl Store {
         }
         let _unlock = Unlock(lock_path);
 
+        // Always read authoritative on-disk state under lock before mutating.
+        guard.cache = None;
+        guard.disk_reads += 1;
         let mut data = read(&self.path)?;
         let result = change(&mut data)?;
         validate(&data)?;
@@ -84,6 +168,13 @@ impl Store {
             StudioError::serialization(format!("Cannot serialize Studio store: {e}")).with_detail(e)
         })?;
         atomic_write(&self.path, &serialized)?;
+
+        if let Ok(new_stamp) = FileStamp::for_path(&self.path) {
+            guard.cache = Some(CachedStore {
+                stamp: new_stamp,
+                data,
+            });
+        }
         Ok(result)
     }
 }

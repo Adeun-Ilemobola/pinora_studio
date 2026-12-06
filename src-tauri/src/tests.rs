@@ -587,3 +587,46 @@ fn cli_contract_evaluation_distinguishes_compatible_outdated_and_partial_builds(
     assert!(detail.contains("--template"));
     assert!(detail.contains("pinora check"));
 }
+
+#[test]
+fn store_caches_reads_invalidates_on_external_change_and_fails_closed_on_corruption() {
+    use crate::error::ErrorCode;
+
+    let s = Scratch::new();
+    let store = s.store();
+
+    // First read populates cache for missing file; repeated reads hit memory only.
+    for _ in 0..10 {
+        let data = store.read().unwrap();
+        assert_eq!(data.schema_version, 1);
+    }
+    assert_eq!(store.disk_read_count(), 1);
+
+    // Update writes atomically and refreshes cache; subsequent reads need zero disk reads.
+    store
+        .update(|data| {
+            data.settings.theme = "light".into();
+            Ok(())
+        })
+        .unwrap();
+    let reads_after_update = store.disk_read_count();
+    for _ in 0..10 {
+        assert_eq!(store.read().unwrap().settings.theme, "light");
+    }
+    assert_eq!(store.disk_read_count(), reads_after_update);
+
+    // External modification with different length invalidates cache immediately.
+    let mut external = store.read().unwrap();
+    external.settings.view = "list".into();
+    external.settings.template_path = "C:/external/template/path".into();
+    fs::write(&store.path, serde_json::to_vec_pretty(&external).unwrap()).unwrap();
+    let reloaded = store.read().unwrap();
+    assert_eq!(reloaded.settings.view, "list");
+    assert_eq!(reloaded.settings.template_path, "C:/external/template/path");
+    assert_eq!(store.disk_read_count(), reads_after_update + 1);
+
+    // External corruption must fail closed (never serve stale cached data).
+    fs::write(&store.path, "{corrupt json").unwrap();
+    let err = store.read().unwrap_err();
+    assert_eq!(err.code, ErrorCode::StoreCorrupt);
+}
