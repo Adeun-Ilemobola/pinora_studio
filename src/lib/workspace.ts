@@ -156,6 +156,16 @@ export const WorkspaceFingerprintSchema = z.object({
   store_stamp: z.string()
 });
 export type WorkspaceFingerprint = z.infer<typeof WorkspaceFingerprintSchema>;
+export const OperationEventPayloadSchema = z.object({
+  kind: z.enum(["created", "progress", "stopping", "completed", "failed", "cancelled"]),
+  operation: OperationSchema
+});
+export type OperationEventPayload = z.infer<typeof OperationEventPayloadSchema>;
+export const WorkspaceChangedPayloadSchema = z.object({
+  reason: z.enum(["operation_finished", "settings_saved", "metadata_saved", "catalog_updated"]),
+  project_key: z.string().nullish()
+});
+export type WorkspaceChangedPayload = z.infer<typeof WorkspaceChangedPayloadSchema>;
 export type JobRequest = {
   action: string;
   project_key?: string;

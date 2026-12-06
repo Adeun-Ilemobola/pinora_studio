@@ -181,3 +181,41 @@ pub struct Diagnostics {
     pub detail: String,
     pub tools: Vec<ToolInfo>,
 }
+
+pub const EVENT_OPERATION_UPDATED: &str = "studio-operation-updated";
+pub const EVENT_OPERATION_LEGACY: &str = "studio-operation";
+pub const EVENT_WORKSPACE_CHANGED: &str = "studio-workspace-changed";
+pub const EVENT_CLOSE_BLOCKED: &str = "studio-close-blocked";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OperationEventKind {
+    Created,
+    Progress,
+    Stopping,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OperationEventPayload {
+    pub kind: OperationEventKind,
+    pub operation: Operation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkspaceChangeReason {
+    OperationFinished,
+    SettingsSaved,
+    MetadataSaved,
+    CatalogUpdated,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorkspaceChangedPayload {
+    pub reason: WorkspaceChangeReason,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_key: Option<String>,
+}

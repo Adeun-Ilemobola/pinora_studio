@@ -2,7 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { bridge } from "./bridge";
-import { isActive, type JobRequest, type Metadata, type Operation, type Settings, type Workspace } from "./workspace";
+import {
+  OperationEventPayloadSchema,
+  isActive,
+  type JobRequest,
+  type Metadata,
+  type Operation,
+  type Settings,
+  type Workspace
+} from "./workspace";
 export function useWorkspace() {
   const [workspace, setWorkspace] = useState<Workspace>();
   const [runs, setRuns] = useState<Operation[]>([]);
@@ -56,6 +64,17 @@ export function useWorkspace() {
       try {
         if (isTauri()) {
           // Register once at workspace scope before any process-start control is enabled.
+          const stopTyped = await listen("studio-operation-updated", event => {
+            const parsed = OperationEventPayloadSchema.safeParse(event.payload);
+            if (!parsed.success || !alive.current) return;
+            const { kind, operation } = parsed.data;
+            setRuns(old => [operation, ...old.filter(r => r.id !== operation.id)].slice(0, 50));
+            if (["completed", "failed", "cancelled"].includes(kind) && !terminal.current.has(operation.id)) {
+              terminal.current.add(operation.id);
+              void refresh();
+            }
+          });
+          if (disposed) stopTyped();else stops.push(stopTyped);
           for (const [name, callback] of [["studio-operation", () => {
             void refreshRuns();
           }], ["studio-close-blocked", () => setNotice("Stop or finish the active operation before closing Studio.")]] as const) {

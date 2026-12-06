@@ -64,7 +64,7 @@ pub fn run() {
                 if let Some(window) = app.get_webview_window("main") {
                     use tauri::Emitter;
                     let _ = window.emit(
-                        "studio-close-blocked",
+                        models::EVENT_CLOSE_BLOCKED,
                         "Stop or finish the active operation before closing Studio.",
                     );
                 }

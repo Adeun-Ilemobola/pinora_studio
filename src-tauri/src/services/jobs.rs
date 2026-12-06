@@ -281,7 +281,7 @@ impl Jobs {
         Ok(runs)
     }
 
-    pub fn stop(&self, id: &str) -> StudioResult<()> {
+    pub fn stop(&self, id: &str) -> StudioResult<Operation> {
         let active = self
             .active
             .lock()
@@ -302,12 +302,14 @@ impl Jobs {
             return Err(e);
         }
         drop(active);
-        self.edit(id, |op| {
-            op.status = "stopping".into();
-            op.message =
-                "Stopping the owned process tree; waiting for all output and processes.".into();
-        });
-        Ok(())
+        let updated = self
+            .edit_and_clone(id, |op| {
+                op.status = "stopping".into();
+                op.message =
+                    "Stopping the owned process tree; waiting for all output and processes.".into();
+            })
+            .ok_or_else(|| StudioError::not_found("This operation is no longer active"))?;
+        Ok(updated)
     }
 
     fn edit(&self, id: &str, change: impl FnOnce(&mut Operation)) {
@@ -316,6 +318,20 @@ impl Jobs {
                 change(run);
             }
         }
+    }
+
+    fn edit_and_clone(&self, id: &str, change: impl FnOnce(&mut Operation)) -> Option<Operation> {
+        let mut runs = self.runs.lock().ok()?;
+        let run = runs.iter_mut().find(|r| r.id == id)?;
+        change(run);
+        Some(run.clone())
+    }
+
+    fn find_run(&self, id: &str) -> Option<Operation> {
+        self.runs
+            .lock()
+            .ok()
+            .and_then(|runs| runs.iter().find(|r| r.id == id).cloned())
     }
 
     pub fn start(
@@ -372,6 +388,10 @@ impl Jobs {
             runs.truncate(LIVE_RUNS_LIMIT);
         }
 
+        if let Some(app_ref) = app.as_ref() {
+            emit_operation_event(app_ref, OperationEventKind::Created, &op);
+        }
+
         let jobs = Arc::clone(self);
         let id = op.id.clone();
         let created_root = (worker.args.first().map(String::as_str) == Some("create"))
@@ -391,14 +411,11 @@ impl Jobs {
             if let Ok(mut tree) = jobs.tree.lock() {
                 *tree = None;
             }
-            if let Ok(runs) = jobs.runs.lock() {
-                if let Some(op) = runs.iter().find(|r| r.id == id) {
-                    if let Err(e) = persist(&store, op) {
-                        drop(runs);
-                        jobs.edit(&id, |op| {
-                            op.message.push_str(&format!(" History save failed: {e}"));
-                        });
-                    }
+            if let Some(snapshot) = jobs.find_run(&id) {
+                if let Err(e) = persist(&store, &snapshot) {
+                    jobs.edit(&id, |op| {
+                        op.message.push_str(&format!(" History save failed: {e}"));
+                    });
                 }
             }
             drop(lease);
@@ -406,7 +423,21 @@ impl Jobs {
                 *active = None;
             }
             if let Some(app) = app {
-                let _ = app.emit("studio-operation", &id);
+                if let Some(final_op) = jobs.find_run(&id) {
+                    let kind = match final_op.status.as_str() {
+                        "succeeded" => OperationEventKind::Completed,
+                        "cancelled" => OperationEventKind::Cancelled,
+                        _ => OperationEventKind::Failed,
+                    };
+                    emit_operation_event(&app, kind, &final_op);
+                    emit_workspace_changed(
+                        &app,
+                        WorkspaceChangeReason::OperationFinished,
+                        final_op.project_key.clone(),
+                    );
+                } else if let Err(e) = app.emit(EVENT_OPERATION_LEGACY, &id) {
+                    tauri_plugin_log::log::warn!("Failed to emit legacy operation event: {e}");
+                }
             }
         });
 
@@ -524,7 +555,9 @@ impl Jobs {
                     });
                     if last_emit.elapsed() >= Duration::from_millis(150) {
                         if let Some(app) = app {
-                            let _ = app.emit("studio-operation", id);
+                            if let Some(snapshot) = self.find_run(id) {
+                                emit_operation_event(app, OperationEventKind::Progress, &snapshot);
+                            }
                         }
                         last_emit = Instant::now();
                     }
@@ -674,6 +707,33 @@ fn reader(
             let _ = tx.send((label.into(), String::from_utf8_lossy(&pending).into()));
         }
     })
+}
+
+pub fn emit_operation_event(app: &tauri::AppHandle, kind: OperationEventKind, op: &Operation) {
+    let payload = OperationEventPayload {
+        kind,
+        operation: op.clone(),
+    };
+    if let Err(e) = app.emit(EVENT_OPERATION_UPDATED, &payload) {
+        tauri_plugin_log::log::warn!("Failed to emit {EVENT_OPERATION_UPDATED}: {e}");
+    }
+    if let Err(e) = app.emit(EVENT_OPERATION_LEGACY, &op.id) {
+        tauri_plugin_log::log::warn!("Failed to emit {EVENT_OPERATION_LEGACY}: {e}");
+    }
+}
+
+pub fn emit_workspace_changed(
+    app: &tauri::AppHandle,
+    reason: WorkspaceChangeReason,
+    project_key: Option<String>,
+) {
+    let payload = WorkspaceChangedPayload {
+        reason,
+        project_key,
+    };
+    if let Err(e) = app.emit(EVENT_WORKSPACE_CHANGED, &payload) {
+        tauri_plugin_log::log::warn!("Failed to emit {EVENT_WORKSPACE_CHANGED}: {e}");
+    }
 }
 
 fn persist(store: &Store, operation: &Operation) -> StudioResult<()> {

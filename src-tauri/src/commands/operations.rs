@@ -46,8 +46,14 @@ pub async fn list_operations(state: tauri::State<'_, Backend>) -> StudioResult<V
 }
 
 #[tauri::command]
-pub fn stop_operation(state: tauri::State<'_, Backend>, id: String) -> StudioResult<()> {
-    state.jobs.stop(&id)
+pub fn stop_operation(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Backend>,
+    id: String,
+) -> StudioResult<()> {
+    let updated = state.jobs.stop(&id)?;
+    jobs::emit_operation_event(&app, crate::models::OperationEventKind::Stopping, &updated);
+    Ok(())
 }
 
 #[tauri::command]
