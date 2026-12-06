@@ -20,7 +20,7 @@ try {
     Check-NativeExit
     cargo build --offline --manifest-path src-tauri/Cargo.toml --target-dir test/build/native --features custom-protocol *> (Join-Path $runRoot 'native-build.txt')
     Check-NativeExit
-    cargo test --offline --manifest-path src-tauri/Cargo.toml --target-dir test/build/native --lib --features custom-protocol *> (Join-Path $runRoot 'native-tests.txt')
+    cargo test --offline --manifest-path src-tauri/Cargo.toml --target-dir test/build/native --features custom-protocol *> (Join-Path $runRoot 'native-tests.txt')
     Check-NativeExit
     cargo clippy --offline --manifest-path src-tauri/Cargo.toml --target-dir test/build/native --all-targets --features custom-protocol -- -D warnings *> (Join-Path $runRoot 'clippy.txt')
     Check-NativeExit

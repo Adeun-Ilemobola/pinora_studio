@@ -90,7 +90,7 @@ impl Default for Jobs {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct WorkerRequest {
     pub executable: PathBuf,
     pub args: Vec<String>,

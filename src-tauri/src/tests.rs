@@ -1,33 +1,45 @@
 use crate::{
-    config::{display_path as display, validate_project_name as name_error},
+    config::{
+        display_path as display, normalize_external_path, validate_project_name as name_error,
+        RuntimeCapabilities,
+    },
+    error::{ErrorCode, StudioError},
     models::*,
     services::{
         discovery::{inspect_project as inspect, load_workspace_at as load_at},
         jobs::*,
         registry::read_registry,
+        tools::{build_open_command, discover_cli, evaluate_cli_contract},
+        workspace::{forget_catalog, import_project, save_metadata, workspace_fingerprint},
     },
     store::*,
 };
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::Arc,
-    time::{Duration, Instant},
 };
 
 struct Scratch(PathBuf);
+
 impl Scratch {
     fn new() -> Self {
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../test/runs")
-            .join(format!("native-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("pinora-studio-unit-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&root).unwrap();
         Self(root)
     }
+
     fn store(&self) -> Store {
         Store::new(self.0.join("studio.json"))
     }
 }
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 fn fixture(root: &Path, id: &str) -> ProjectConfig {
     for folder in [".pinora", "Firmware", "UI", "protocol"] {
         fs::create_dir_all(root.join(folder)).unwrap();
@@ -57,9 +69,14 @@ fn fixture(root: &Path, id: &str) -> ProjectConfig {
     )
     .unwrap();
     fs::write(root.join("UI/package.json"), r#"{"version":"0.8.0-alpha"}"#).unwrap();
-    fs::write(root.join("justfile"), "build-firmware:\n    echo fixture\ncheck-all:\n    echo fixture\ntest:\n    echo fixture\ndev:\n    echo fixture\n").unwrap();
+    fs::write(
+        root.join("justfile"),
+        "build-firmware:\n    echo fixture\ncheck-all:\n    echo fixture\ntest:\n    echo fixture\ndev:\n    echo fixture\n",
+    )
+    .unwrap();
     c
 }
+
 #[test]
 fn names_match_cli_rules() {
     for good in ["abc", "Ab_9", "com0", "LPT0", &"a".repeat(100)] {
@@ -79,10 +96,13 @@ fn names_match_cli_rules() {
         assert!(name_error(bad).is_some(), "{bad}");
     }
 }
+
 #[test]
 fn progress_accepts_null_missing_and_zero_and_rejects_malformed() {
     for detail in [",\"detail\":null", "", ",\"detail\":\"copying\""] {
-        let text = format!("{{\"task\":\"create\",\"stage\":\"Started\",\"message\":\"start\",\"step\":0,\"total\":0{detail}}}");
+        let text = format!(
+            "{{\"task\":\"create\",\"stage\":\"Started\",\"message\":\"start\",\"step\":0,\"total\":0{detail}}}"
+        );
         assert_eq!(parse_progress(&text).unwrap().total, 0);
     }
     assert!(parse_progress("garbage").is_none());
@@ -91,30 +111,38 @@ fn progress_accepts_null_missing_and_zero_and_rejects_malformed() {
             .is_none()
     );
 }
+
 #[test]
 fn registry_corruption_and_unknown_schema_are_preserved() {
     let s = Scratch::new();
     let path = s.0.join("registry.json");
     assert!(read_registry(&path).unwrap().is_empty());
     fs::write(&path, "not JSON").unwrap();
-    assert!(read_registry(&path).is_err());
+    assert_eq!(read_registry(&path).unwrap_err().code, ErrorCode::Registry);
     assert_eq!(fs::read_to_string(&path).unwrap(), "not JSON");
+
     let store = s.store();
     fs::write(&store.path, "broken").unwrap();
-    assert!(store
-        .update(|data| {
-            data.settings.theme = "light".into();
-            Ok(())
-        })
-        .is_err());
+    assert_eq!(
+        store
+            .update(|data| {
+                data.settings.theme = "light".into();
+                Ok(())
+            })
+            .unwrap_err()
+            .code,
+        ErrorCode::StoreCorrupt
+    );
     assert_eq!(fs::read_to_string(&store.path).unwrap(), "broken");
+
     let data = StudioStore {
         schema_version: 9,
         ..Default::default()
     };
     fs::write(&store.path, serde_json::to_vec(&data).unwrap()).unwrap();
-    assert!(store.read().is_err());
+    assert_eq!(store.read().unwrap_err().code, ErrorCode::StoreCorrupt);
 }
+
 #[test]
 fn atomic_store_backups_restart_and_lock_do_not_modify_cli_metadata() {
     let s = Scratch::new();
@@ -156,13 +184,15 @@ fn atomic_store_backups_restart_and_lock_do_not_modify_cli_metadata() {
     let restored = s.store().read().unwrap();
     assert_eq!(restored.metadata[&p.key].notes, "Keep this note");
     assert_eq!(restored.metadata[&p.key].tasks[0].status, "doing");
+
     fs::write(store.path.with_extension("lock"), "another process").unwrap();
-    assert!(store.update(|_| Ok(())).is_err());
+    assert_eq!(store.update(|_| Ok(())).unwrap_err().code, ErrorCode::Busy);
     assert_eq!(
         fs::read(root.join(".pinora/project_config.json")).unwrap(),
         original
     );
 }
+
 #[test]
 fn roots_use_metadata_and_relative_paths_move_with_project() {
     let s = Scratch::new();
@@ -184,20 +214,24 @@ fn roots_use_metadata_and_relative_paths_move_with_project() {
     assert!(p.provenance.is_none());
     assert!(!p.sources[0].available);
     assert!(p.sources[0].declared);
+
     let copy = s.0.join("copy");
     fixture(&copy, id);
     let second = inspect(&copy, "fallback", false);
     assert_ne!(p.key, second.key);
     assert_eq!(p.id, second.id);
+
     let generic = inspect(&s.0, "generic-id", false);
     assert_eq!(generic.kind, "folder");
     assert!(generic.workflows.is_empty());
 }
+
 #[test]
 fn missing_incomplete_invalid_and_legacy_absolute_paths_are_distinct() {
     let s = Scratch::new();
     let absent = inspect(&s.0.join("absent"), "id", false);
     assert_eq!(absent.status, "missing");
+
     let root = s.0.join("legacy");
     let mut c = fixture(&root, "8f31a240-1234-4abc-8abc-012345678901");
     c.firmware_path = display(&fs::canonicalize(root.join("Firmware")).unwrap());
@@ -208,6 +242,7 @@ fn missing_incomplete_invalid_and_legacy_absolute_paths_are_distinct() {
     )
     .unwrap();
     assert_eq!(inspect(&root, "id", false).status, "ready");
+
     c.firmware_path = "not-there".into();
     fs::write(
         root.join(".pinora/project_config.json"),
@@ -215,9 +250,11 @@ fn missing_incomplete_invalid_and_legacy_absolute_paths_are_distinct() {
     )
     .unwrap();
     assert_eq!(inspect(&root, "id", false).status, "incomplete");
+
     fs::write(root.join(".pinora/project_config.json"), "broken").unwrap();
     assert_eq!(inspect(&root, "id", false).status, "invalid");
 }
+
 #[test]
 fn catalog_copies_duplicate_names_and_corrupt_registry_remain_recoverable() {
     let s = Scratch::new();
@@ -261,12 +298,14 @@ fn catalog_copies_duplicate_names_and_corrupt_registry_remain_recoverable() {
             .count(),
         3
     );
+
     fs::write(&registry, "corrupted registry").unwrap();
     let workspace = load_at(&store, registry.clone()).unwrap();
     assert!(workspace.registry_error.is_some());
     assert_eq!(workspace.projects.len(), 2);
     assert_eq!(fs::read_to_string(registry).unwrap(), "corrupted registry");
 }
+
 #[test]
 fn adapter_allowlists_native_arguments_and_checks_create_combinations() {
     let s = Scratch::new();
@@ -298,8 +337,13 @@ fn adapter_allowlists_native_arguments_and_checks_create_combinations() {
         prepared.cwd,
         PathBuf::from(display(&fs::canonicalize(&root).unwrap()))
     );
+
     request.action = "run".into();
-    assert!(prepare(&request, &settings, &workspace).is_err());
+    assert_eq!(
+        prepare(&request, &settings, &workspace).unwrap_err().code,
+        ErrorCode::Unsupported
+    );
+
     request.action = "create".into();
     request.name = Some("abc".into());
     request.parent = Some(display(&s.0));
@@ -307,213 +351,31 @@ fn adapter_allowlists_native_arguments_and_checks_create_combinations() {
     let prepared = prepare(&request, &settings, &workspace).unwrap();
     assert_eq!(prepared.args[1], "abc");
     assert!(!prepared.args.iter().any(|s| s == "--dev"));
+
     request.template = Some(display(&s.0));
     request.reference = Some("main".into());
-    assert!(prepare(&request, &settings, &workspace).is_err());
+    assert_eq!(
+        prepare(&request, &settings, &workspace).unwrap_err().code,
+        ErrorCode::InvalidArgument
+    );
+
     request.template = None;
     request.reference = Some("--dev".into());
-    assert!(prepare(&request, &settings, &workspace).is_err());
+    assert_eq!(
+        prepare(&request, &settings, &workspace).unwrap_err().code,
+        ErrorCode::InvalidArgument
+    );
+
     request.reference = None;
     request.name = Some("CON".into());
-    assert!(prepare(&request, &settings, &workspace).is_err());
-}
-#[cfg(windows)]
-fn runner(s: &Scratch) -> (Arc<Jobs>, Arc<Store>) {
-    let exe = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../test/build/native/debug/pinora_studio.exe");
-    assert!(
-        exe.is_file(),
-        "Run cargo build --offline --target-dir ../test/build/native before process tests"
+    assert_eq!(
+        prepare(&request, &settings, &workspace).unwrap_err().code,
+        ErrorCode::InvalidArgument
     );
-    let jobs = Jobs::with_worker_path(exe);
-    (Arc::new(jobs), Arc::new(s.store()))
-}
-#[cfg(windows)]
-fn run_script(s: &Scratch, jobs: &Arc<Jobs>, store: Arc<Store>, script: &str) -> Operation {
-    let file = s.0.join(format!("fake-{}.ps1", uuid::Uuid::new_v4()));
-    fs::write(&file, script).unwrap();
-    let worker = WorkerRequest {
-        executable: PathBuf::from("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"),
-        args: vec![
-            "-NoProfile".into(),
-            "-ExecutionPolicy".into(),
-            "Bypass".into(),
-            "-File".into(),
-            display(&file),
-        ],
-        cwd: s.0.clone(),
-    };
-    jobs.start(
-        worker,
-        JobRequest {
-            action: "test".into(),
-            project_key: None,
-            name: None,
-            parent: None,
-            template: None,
-            reference: None,
-        },
-        None,
-        store,
-    )
-    .unwrap()
-}
-#[cfg(windows)]
-fn wait(jobs: &Jobs, id: &str) -> Operation {
-    let start = Instant::now();
-    while jobs.busy() {
-        assert!(
-            start.elapsed() < Duration::from_secs(20),
-            "Operation did not finish"
-        );
-        std::thread::sleep(Duration::from_millis(30));
-    }
-    jobs.snapshot()
-        .unwrap()
-        .into_iter()
-        .find(|o| o.id == id)
-        .unwrap()
-}
-#[cfg(windows)]
-#[test]
-fn process_drains_large_stderr_and_bounds_logs_exit_beats_finished() {
-    let s = Scratch::new();
-    let (jobs, store) = runner(&s);
-    let op = run_script(
-        &s,
-        &jobs,
-        store.clone(),
-        r#"
-[Console]::Out.WriteLine('{"task":"test","stage":"Started","message":"prepare","detail":null,"step":0,"total":0}')
-[Console]::Out.WriteLine('malformed {json')
-for ($i=0;$i -lt 1100;$i++) { [Console]::Error.WriteLine(('diagnostic-'+$i+' '+('x'*500))) }
-[Console]::Out.WriteLine('{"task":"test","stage":"Finished","message":"seems done","detail":null,"step":2,"total":2}')
-[Console]::Error.WriteLine('late stderr')
-exit 7
-"#,
-    );
-    let result = wait(&jobs, &op.id);
-    assert_eq!(result.status, "failed");
-    assert_eq!(result.exit_code, Some(7));
-    assert_eq!(result.logs.len(), LOG_LIMIT);
-    assert!(result.dropped > 0);
-    assert!(result.logs.iter().any(|l| l.text == "late stderr"));
-    assert_eq!(result.progress.unwrap().stage, "Finished");
-    let persisted = store.read().unwrap();
-    assert_eq!(persisted.history[0].status, "failed");
-    assert!(persisted.history[0].logs.is_empty());
-}
-#[cfg(windows)]
-#[test]
-fn process_without_terminal_event_succeeds_only_on_exit_and_spawn_failure_fails() {
-    let s = Scratch::new();
-    let (jobs, store) = runner(&s);
-    let op = run_script(
-        &s,
-        &jobs,
-        store.clone(),
-        "[Console]::Out.WriteLine('raw output'); exit 0",
-    );
-    let result = wait(&jobs, &op.id);
-    assert_eq!(result.status, "succeeded");
-    assert!(result.progress.is_none());
-    let worker = WorkerRequest {
-        executable: s.0.join("missing.exe"),
-        args: vec![],
-        cwd: s.0.clone(),
-    };
-    let op = jobs
-        .start(
-            worker,
-            JobRequest {
-                action: "test".into(),
-                project_key: None,
-                name: None,
-                parent: None,
-                template: None,
-                reference: None,
-            },
-            None,
-            store,
-        )
-        .unwrap();
-    let result = wait(&jobs, &op.id);
-    assert_eq!(result.status, "failed");
-    assert!(result
-        .logs
-        .iter()
-        .any(|l| l.text.contains("Cannot start CLI")));
-}
-#[cfg(windows)]
-#[test]
-fn cancellation_owns_descendants_and_duplicate_starts_are_rejected() {
-    let s = Scratch::new();
-    let (jobs, store) = runner(&s);
-    let marker = s.0.join("descendant-started.txt");
-    let script = format!(
-        r#"Start-Process -FilePath 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe' -ArgumentList '-NoProfile','-Command',"[IO.File]::WriteAllText('{}','started'); Start-Sleep -Seconds 60" -WindowStyle Hidden
-[Console]::Out.WriteLine('waiting')
-Start-Sleep -Seconds 60
-"#,
-        marker.display()
-    );
-    let op = run_script(&s, &jobs, store.clone(), &script);
-    let start = Instant::now();
-    while !marker.is_file() {
-        assert!(start.elapsed() < Duration::from_secs(10));
-        std::thread::sleep(Duration::from_millis(30));
-    }
-    let worker = WorkerRequest {
-        executable: PathBuf::from("missing.exe"),
-        args: vec![],
-        cwd: s.0.clone(),
-    };
-    assert!(jobs
-        .start(
-            worker,
-            JobRequest {
-                action: "test".into(),
-                project_key: None,
-                name: None,
-                parent: None,
-                template: None,
-                reference: None
-            },
-            None,
-            store.clone()
-        )
-        .is_err());
-    let (other_instance, _) = runner(&s);
-    let worker = WorkerRequest {
-        executable: PathBuf::from("missing.exe"),
-        args: vec![],
-        cwd: s.0.clone(),
-    };
-    assert!(other_instance
-        .start(
-            worker,
-            JobRequest {
-                action: "test".into(),
-                project_key: None,
-                name: None,
-                parent: None,
-                template: None,
-                reference: None
-            },
-            None,
-            store
-        )
-        .is_err());
-    jobs.stop(&op.id).unwrap();
-    let result = wait(&jobs, &op.id);
-    assert_eq!(result.status, "cancelled");
 }
 
 #[test]
 fn external_path_normalization_strips_verbatim_preserves_unc_spaces_and_unicode() {
-    use crate::config::normalize_external_path;
-    use crate::services::tools::build_open_command;
-
     assert_eq!(
         normalize_external_path(Path::new(r"\\?\C:\Dev\Pinora\My Project (café)\Firmware")),
         PathBuf::from(r"C:\Dev\Pinora\My Project (café)\Firmware")
@@ -554,9 +416,6 @@ fn external_path_normalization_strips_verbatim_preserves_unc_spaces_and_unicode(
 
 #[test]
 fn cli_contract_evaluation_distinguishes_compatible_outdated_and_partial_builds() {
-    use crate::error::StudioError;
-    use crate::services::tools::evaluate_cli_contract;
-
     let full_help = "pinora create <name> [--template <dir>] [--ref <ref>]\npinora check\npinora test\npinora dev\npinora listcomponents";
     let (compat, outdated, version, _) =
         evaluate_cli_contract(Ok("pinora 0.1.0".into()), Ok(full_help.into()));
@@ -564,7 +423,6 @@ fn cli_contract_evaluation_distinguishes_compatible_outdated_and_partial_builds(
     assert!(!outdated);
     assert_eq!(version, "pinora 0.1.0");
 
-    // Known legacy installed CLI rejects --version with "Run 'esp help'"
     let (compat, outdated, version, detail) = evaluate_cli_contract(
         Err(StudioError::process(
             "Diagnostic exited exit code: 1: [ERROR] Usage: Unknown command '--version'. Run 'esp help' to see them all.",
@@ -576,7 +434,6 @@ fn cli_contract_evaluation_distinguishes_compatible_outdated_and_partial_builds(
     assert_eq!(version, "Legacy (pre-contract)");
     assert!(detail.contains("outdated Pinora CLI"));
 
-    // Binary reporting 0.1.0 but missing required help tokens
     let (compat, outdated, version, detail) = evaluate_cli_contract(
         Ok("pinora 0.1.0".into()),
         Ok("pinora create\npinora build\nlistcomponents".into()),
@@ -589,20 +446,50 @@ fn cli_contract_evaluation_distinguishes_compatible_outdated_and_partial_builds(
 }
 
 #[test]
-fn store_caches_reads_invalidates_on_external_change_and_fails_closed_on_corruption() {
-    use crate::error::ErrorCode;
+fn cli_discovery_rejects_invalid_configured_paths_without_hardcoded_fallback() {
+    let s = Scratch::new();
+    let settings = Settings {
+        cli_path: display(&s.0.join("does-not-exist.exe")),
+        ..Default::default()
+    };
+    assert_eq!(
+        discover_cli(&settings).unwrap_err().code,
+        ErrorCode::InvalidPath
+    );
 
+    #[cfg(windows)]
+    {
+        let script = s.0.join("pinora.bat");
+        fs::write(&script, "@echo off").unwrap();
+        let bat_settings = Settings {
+            cli_path: display(&script),
+            ..Default::default()
+        };
+        assert_eq!(
+            discover_cli(&bat_settings).unwrap_err().code,
+            ErrorCode::InvalidArgument
+        );
+    }
+
+    let valid_settings = Settings {
+        cli_path: display(&std::env::current_exe().unwrap()),
+        ..Default::default()
+    };
+    let found = discover_cli(&valid_settings).unwrap();
+    assert_eq!(found.source, "settings");
+}
+
+#[test]
+fn store_caches_reads_invalidates_on_external_change_and_fails_closed_on_corruption() {
     let s = Scratch::new();
     let store = s.store();
 
-    // First read populates cache for missing file; repeated reads hit memory only.
     for _ in 0..10 {
         let data = store.read().unwrap();
         assert_eq!(data.schema_version, 1);
     }
     assert_eq!(store.disk_read_count(), 1);
 
-    // Update writes atomically and refreshes cache; subsequent reads need zero disk reads.
     store
         .update(|data| {
             data.settings.theme = "light".into();
@@ -615,7 +502,6 @@ fn store_caches_reads_invalidates_on_external_change_and_fails_closed_on_corrupt
     }
     assert_eq!(store.disk_read_count(), reads_after_update);
 
-    // External modification with different length invalidates cache immediately.
     let mut external = store.read().unwrap();
     external.settings.view = "list".into();
     external.settings.template_path = "C:/external/template/path".into();
@@ -625,8 +511,96 @@ fn store_caches_reads_invalidates_on_external_change_and_fails_closed_on_corrupt
     assert_eq!(reloaded.settings.template_path, "C:/external/template/path");
     assert_eq!(store.disk_read_count(), reads_after_update + 1);
 
-    // External corruption must fail closed (never serve stale cached data).
     fs::write(&store.path, "{corrupt json").unwrap();
     let err = store.read().unwrap_err();
     assert_eq!(err.code, ErrorCode::StoreCorrupt);
+}
+
+#[test]
+fn structured_errors_serialize_with_code_message_and_optional_detail() {
+    let err = StudioError::missing_executable("CLI missing").with_detail("PATH empty");
+    let json = serde_json::to_value(&err).unwrap();
+    assert_eq!(json["code"], "missing_executable");
+    assert_eq!(json["message"], "CLI missing");
+    assert_eq!(json["detail"], "PATH empty");
+
+    let simple = StudioError::busy("Runner active");
+    let simple_json = serde_json::to_value(&simple).unwrap();
+    assert_eq!(simple_json["code"], "busy");
+    assert!(simple_json.get("detail").is_none());
+}
+
+#[test]
+fn workspace_services_manage_catalog_metadata_and_fingerprint() {
+    let s = Scratch::new();
+    let store = s.store();
+    let folder = s.0.join("imported_folder");
+    fs::create_dir_all(&folder).unwrap();
+
+    let fp_before = workspace_fingerprint(&store).unwrap();
+    assert_eq!(fp_before.store_stamp, "missing");
+
+    let key = import_project(&store, display(&folder)).unwrap();
+    let duplicate_key = import_project(&store, display(&folder)).unwrap();
+    assert_eq!(key, duplicate_key);
+
+    let fp_after_import = workspace_fingerprint(&store).unwrap();
+    assert_ne!(fp_before.store_stamp, fp_after_import.store_stamp);
+
+    save_metadata(
+        &store,
+        key.clone(),
+        ProjectMetadata {
+            favorite: true,
+            group: "Bench".into(),
+            tags: vec![" rust ".into(), "".into(), "rust".into(), "esp32".into()],
+            notes: "Notes".into(),
+            tasks: vec![],
+        },
+    )
+    .unwrap();
+    let saved = store.read().unwrap();
+    assert_eq!(saved.metadata[&key].tags, vec!["esp32", "rust"]);
+
+    forget_catalog(&store, key).unwrap();
+    assert!(store.read().unwrap().catalog.is_empty());
+}
+
+#[test]
+fn event_and_capability_payloads_match_frontend_json_contract() {
+    let op = Operation {
+        id: "op-1".into(),
+        project_key: Some("id|root".into()),
+        label: "check".into(),
+        command: "pinora check".into(),
+        cwd: "C:/demo".into(),
+        status: "running".into(),
+        started: 1_700_000_000_000,
+        ended: None,
+        exit_code: None,
+        message: "Running".into(),
+        progress: None,
+        logs: vec![],
+        dropped: 0,
+    };
+    let ev = OperationEventPayload {
+        kind: OperationEventKind::Created,
+        operation: op,
+    };
+    let ev_json = serde_json::to_value(&ev).unwrap();
+    assert_eq!(ev_json["kind"], "created");
+    assert_eq!(ev_json["operation"]["id"], "op-1");
+
+    let ws_ev = WorkspaceChangedPayload {
+        reason: WorkspaceChangeReason::MetadataSaved,
+        project_key: Some("id|root".into()),
+    };
+    let ws_json = serde_json::to_value(&ws_ev).unwrap();
+    assert_eq!(ws_json["reason"], "metadata_saved");
+    assert_eq!(ws_json["project_key"], "id|root");
+
+    let caps = RuntimeCapabilities::current();
+    let caps_json = serde_json::to_value(&caps).unwrap();
+    assert_eq!(caps_json["supports_tree_stop"], cfg!(windows));
+    assert_eq!(caps_json["platform"], std::env::consts::OS);
 }
