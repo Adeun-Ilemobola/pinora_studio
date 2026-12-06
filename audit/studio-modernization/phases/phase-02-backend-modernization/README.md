@@ -3,7 +3,7 @@
 - **Phase ID:** Phase 02 (`phase-02-backend-modernization`)
 - **Date:** 2026-12-06
 - **Branch:** `feature/studio-modernization` (tracking `origin/feature/studio-modernization`)
-- **Status:** Complete (awaiting Phase 02 documentation checkpoint commit & remote verification)
+- **Status:** Complete (`469bda414a7390a10428aa1001f8ac943a20860d`; backend implementation & tests at `22eee65d74ac61c72f9b1bd578a14b88704f87f2`)
 - **Application version:** `0.1.0` (unchanged)
 
 ## 1. Objectives and Scope
