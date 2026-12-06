@@ -1,5 +1,5 @@
 use crate::{
-    config::display_path,
+    config::{display_path, normalize_external_path},
     error::{StudioError, StudioResult},
     models::*,
 };
@@ -202,58 +202,79 @@ pub fn diagnose(settings: &Settings) -> Diagnostics {
     result
 }
 
-pub fn open_location(path: &Path, editor: bool) -> StudioResult<()> {
-    let path = fs::canonicalize(path).map_err(|e| {
-        StudioError::invalid_path(format!("Location unavailable: {e}")).with_detail(e)
-    })?;
+/// Builds the argument-based command used to open a verified filesystem path
+/// in VS Code or the OS file manager, stripping Windows `\\?\` verbatim prefixes.
+pub fn build_open_command(canonical_path: &Path, editor: bool) -> StudioResult<Command> {
+    let normalized = normalize_external_path(canonical_path);
     if editor {
-        let mut candidates = vec![];
+        let exe = find_vscode_executable().ok_or_else(|| {
+            StudioError::missing_executable(
+                "VS Code native executable not found. Install VS Code or use Open folder.",
+            )
+        })?;
+        let mut cmd = command(exe);
+        cmd.arg("--")
+            .arg(&normalized)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        Ok(cmd)
+    } else {
+        #[cfg(windows)]
+        {
+            let mut cmd = command("explorer.exe");
+            cmd.arg(&normalized);
+            Ok(cmd)
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let mut cmd = command("open");
+            cmd.arg(&normalized);
+            Ok(cmd)
+        }
+        #[cfg(all(not(windows), not(target_os = "macos")))]
+        {
+            let mut cmd = command("xdg-open");
+            cmd.arg(&normalized);
+            Ok(cmd)
+        }
+    }
+}
+
+fn find_vscode_executable() -> Option<PathBuf> {
+    let mut candidates = vec![];
+    #[cfg(windows)]
+    {
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
             candidates.push(PathBuf::from(local).join("Programs/Microsoft VS Code/Code.exe"));
         }
         if let Some(programs) = std::env::var_os("ProgramFiles") {
             candidates.push(PathBuf::from(programs).join("Microsoft VS Code/Code.exe"));
         }
-        if let Some(p) = find_program("code") {
-            candidates.push(p);
-        }
-        let exe = candidates
-            .into_iter()
-            .find(|p| p.is_file())
-            .ok_or_else(|| {
-                StudioError::missing_executable(
-                    "VS Code native executable not found. Install VS Code or use Open folder.",
-                )
-            })?;
-        command(exe)
-            .arg("--")
-            .arg(path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| {
-                StudioError::process(format!("Cannot launch VS Code: {e}")).with_detail(e)
-            })?;
-    } else {
-        #[cfg(windows)]
-        {
-            command("explorer.exe").arg(path).spawn().map_err(|e| {
-                StudioError::process(format!("Cannot open File Explorer: {e}")).with_detail(e)
-            })?;
-        }
-        #[cfg(target_os = "macos")]
-        {
-            command("open").arg(path).spawn().map_err(|e| {
-                StudioError::process(format!("Cannot open Finder: {e}")).with_detail(e)
-            })?;
-        }
-        #[cfg(all(not(windows), not(target_os = "macos")))]
-        {
-            command("xdg-open").arg(path).spawn().map_err(|e| {
-                StudioError::process(format!("Cannot open file manager: {e}")).with_detail(e)
-            })?;
+        if let Some(programs_x86) = std::env::var_os("ProgramFiles(x86)") {
+            candidates.push(PathBuf::from(programs_x86).join("Microsoft VS Code/Code.exe"));
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        candidates.push(PathBuf::from(
+            "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code",
+        ));
+    }
+    if let Some(p) = find_program("code") {
+        candidates.push(p);
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+pub fn open_location(path: &Path, editor: bool) -> StudioResult<()> {
+    let canonical = fs::canonicalize(path).map_err(|e| {
+        StudioError::invalid_path(format!("Location unavailable: {e}")).with_detail(e)
+    })?;
+    let mut cmd = build_open_command(&canonical, editor)?;
+    cmd.spawn().map_err(|e| {
+        let target = if editor { "VS Code" } else { "file manager" };
+        StudioError::process(format!("Cannot open {target}: {e}")).with_detail(e)
+    })?;
     Ok(())
 }

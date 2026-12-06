@@ -43,6 +43,14 @@ pub fn display_path(path: &Path) -> String {
     }
 }
 
+/// Normalizes a canonicalized path for external applications (such as Windows
+/// File Explorer and Visual Studio Code) that reject or mishandle `\\?\`
+/// verbatim prefixes. Preserves valid UNC paths (`\\server\share`), spaces,
+/// and Unicode characters.
+pub fn normalize_external_path(path: &Path) -> PathBuf {
+    PathBuf::from(display_path(path))
+}
+
 /// Normalizes a root path into a platform-appropriate comparison key
 /// (case-insensitive on Windows, case-preserving on Unix).
 pub fn location_key(path: &str) -> String {

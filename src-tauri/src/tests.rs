@@ -508,3 +508,46 @@ Start-Sleep -Seconds 60
     let result = wait(&jobs, &op.id);
     assert_eq!(result.status, "cancelled");
 }
+
+#[test]
+fn external_path_normalization_strips_verbatim_preserves_unc_spaces_and_unicode() {
+    use crate::config::normalize_external_path;
+    use crate::services::tools::build_open_command;
+
+    assert_eq!(
+        normalize_external_path(Path::new(r"\\?\C:\Dev\Pinora\My Project (café)\Firmware")),
+        PathBuf::from(r"C:\Dev\Pinora\My Project (café)\Firmware")
+    );
+    assert_eq!(
+        normalize_external_path(Path::new(r"\\?\UNC\fileserver\pinora share\proj 01")),
+        PathBuf::from(r"\\fileserver\pinora share\proj 01")
+    );
+    assert_eq!(
+        normalize_external_path(Path::new(r"C:\Dev\Normal Path\proj")),
+        PathBuf::from(r"C:\Dev\Normal Path\proj")
+    );
+
+    let s = Scratch::new();
+    let unicode_dir = s.0.join("café & spaces");
+    fs::create_dir_all(&unicode_dir).unwrap();
+    let canonical = fs::canonicalize(&unicode_dir).unwrap();
+    let folder_cmd = build_open_command(&canonical, false).unwrap();
+    let args: Vec<String> = folder_cmd
+        .get_args()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(args.len(), 1);
+    assert!(!args[0].starts_with(r"\\?\"));
+    assert!(args[0].ends_with("café & spaces"));
+
+    if let Ok(editor_cmd) = build_open_command(&canonical, true) {
+        let editor_args: Vec<String> = editor_cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(editor_args.len(), 2);
+        assert_eq!(editor_args[0], "--");
+        assert!(!editor_args[1].starts_with(r"\\?\"));
+        assert!(editor_args[1].ends_with("café & spaces"));
+    }
+}
