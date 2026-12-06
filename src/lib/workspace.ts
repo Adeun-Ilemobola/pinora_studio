@@ -151,6 +151,11 @@ export const RuntimeCapabilitiesSchema = z.object({
   platform: z.string()
 });
 export type RuntimeCapabilities = z.infer<typeof RuntimeCapabilitiesSchema>;
+export const WorkspaceFingerprintSchema = z.object({
+  registry_stamp: z.string(),
+  store_stamp: z.string()
+});
+export type WorkspaceFingerprint = z.infer<typeof WorkspaceFingerprintSchema>;
 export type JobRequest = {
   action: string;
   project_key?: string;

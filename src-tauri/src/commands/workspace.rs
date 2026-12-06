@@ -1,35 +1,68 @@
 use crate::{
-    error::StudioResult,
-    models::{ProjectMetadata, Settings, Workspace},
+    error::{StudioError, StudioResult},
+    models::{ProjectMetadata, Settings, Workspace, WorkspaceFingerprint},
     services::{discovery, workspace},
     Backend,
 };
+use std::sync::Arc;
 
 #[tauri::command]
-pub fn load_workspace(state: tauri::State<'_, Backend>) -> StudioResult<Workspace> {
-    discovery::load_workspace(&state.store)
+pub async fn load_workspace(state: tauri::State<'_, Backend>) -> StudioResult<Workspace> {
+    let store = Arc::clone(&state.store);
+    tauri::async_runtime::spawn_blocking(move || discovery::load_workspace(&store))
+        .await
+        .map_err(|e| StudioError::internal("Workspace load task failed to join").with_detail(e))?
 }
 
 #[tauri::command]
-pub fn save_settings(state: tauri::State<'_, Backend>, settings: Settings) -> StudioResult<()> {
-    workspace::save_settings(&state.store, &state.jobs, settings)
+pub async fn workspace_fingerprint(
+    state: tauri::State<'_, Backend>,
+) -> StudioResult<WorkspaceFingerprint> {
+    let store = Arc::clone(&state.store);
+    tauri::async_runtime::spawn_blocking(move || workspace::workspace_fingerprint(&store))
+        .await
+        .map_err(|e| StudioError::internal("Fingerprint task failed to join").with_detail(e))?
 }
 
 #[tauri::command]
-pub fn save_metadata(
+pub async fn save_settings(
+    state: tauri::State<'_, Backend>,
+    settings: Settings,
+) -> StudioResult<()> {
+    let store = Arc::clone(&state.store);
+    let jobs = Arc::clone(&state.jobs);
+    tauri::async_runtime::spawn_blocking(move || workspace::save_settings(&store, &jobs, settings))
+        .await
+        .map_err(|e| StudioError::internal("Settings save task failed to join").with_detail(e))?
+}
+
+#[tauri::command]
+pub async fn save_metadata(
     state: tauri::State<'_, Backend>,
     key: String,
     metadata: ProjectMetadata,
 ) -> StudioResult<()> {
-    workspace::save_metadata(&state.store, key, metadata)
+    let store = Arc::clone(&state.store);
+    tauri::async_runtime::spawn_blocking(move || workspace::save_metadata(&store, key, metadata))
+        .await
+        .map_err(|e| StudioError::internal("Metadata save task failed to join").with_detail(e))?
 }
 
 #[tauri::command]
-pub fn import_project(state: tauri::State<'_, Backend>, root: String) -> StudioResult<String> {
-    workspace::import_project(&state.store, root)
+pub async fn import_project(
+    state: tauri::State<'_, Backend>,
+    root: String,
+) -> StudioResult<String> {
+    let store = Arc::clone(&state.store);
+    tauri::async_runtime::spawn_blocking(move || workspace::import_project(&store, root))
+        .await
+        .map_err(|e| StudioError::internal("Import project task failed to join").with_detail(e))?
 }
 
 #[tauri::command]
-pub fn forget_catalog(state: tauri::State<'_, Backend>, key: String) -> StudioResult<()> {
-    workspace::forget_catalog(&state.store, key)
+pub async fn forget_catalog(state: tauri::State<'_, Backend>, key: String) -> StudioResult<()> {
+    let store = Arc::clone(&state.store);
+    tauri::async_runtime::spawn_blocking(move || workspace::forget_catalog(&store, key))
+        .await
+        .map_err(|e| StudioError::internal("Forget catalog task failed to join").with_detail(e))?
 }

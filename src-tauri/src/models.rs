@@ -102,6 +102,12 @@ pub struct Project {
     pub provenance: Option<serde_json::Value>,
     pub app_version: Option<String>,
 }
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WorkspaceFingerprint {
+    pub registry_stamp: String,
+    pub store_stamp: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Workspace {
     pub projects: Vec<Project>,

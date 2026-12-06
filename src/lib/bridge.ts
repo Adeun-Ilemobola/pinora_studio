@@ -5,6 +5,7 @@ import {
   DiagnosticsSchema,
   OperationSchema,
   RuntimeCapabilitiesSchema,
+  WorkspaceFingerprintSchema,
   WorkspaceSchema,
   parseBridgeError,
   type JobRequest,
@@ -32,6 +33,9 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const bridge = {
   async load() {
     return WorkspaceSchema.parse(await call("load_workspace"));
+  },
+  async fingerprint() {
+    return WorkspaceFingerprintSchema.parse(await call("workspace_fingerprint"));
   },
   async runs() {
     return OperationSchema.array().parse(await call("list_operations"));

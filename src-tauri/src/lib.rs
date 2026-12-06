@@ -40,6 +40,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::workspace::load_workspace,
+            commands::workspace::workspace_fingerprint,
             commands::workspace::save_settings,
             commands::workspace::save_metadata,
             commands::workspace::import_project,

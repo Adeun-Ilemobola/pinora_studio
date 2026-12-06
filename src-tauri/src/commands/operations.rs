@@ -37,8 +37,12 @@ pub async fn start_operation(
 }
 
 #[tauri::command]
-pub fn list_operations(state: tauri::State<'_, Backend>) -> StudioResult<Vec<Operation>> {
-    state.jobs.list_with_history(&state.store)
+pub async fn list_operations(state: tauri::State<'_, Backend>) -> StudioResult<Vec<Operation>> {
+    let store = Arc::clone(&state.store);
+    let jobs = Arc::clone(&state.jobs);
+    tauri::async_runtime::spawn_blocking(move || jobs.list_with_history(&store))
+        .await
+        .map_err(|e| StudioError::internal("List operations task failed to join").with_detail(e))?
 }
 
 #[tauri::command]
@@ -54,13 +58,14 @@ pub async fn export_operation(
 ) -> StudioResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
 
-    let runs = state.jobs.list_with_history(&state.store)?;
-    let op = runs
-        .into_iter()
-        .find(|r| r.id == id)
-        .ok_or_else(|| StudioError::not_found("Operation not found"))?;
-
+    let store = Arc::clone(&state.store);
+    let jobs = Arc::clone(&state.jobs);
     tauri::async_runtime::spawn_blocking(move || {
+        let runs = jobs.list_with_history(&store)?;
+        let op = runs
+            .into_iter()
+            .find(|r| r.id == id)
+            .ok_or_else(|| StudioError::not_found("Operation not found"))?;
         let choice = app
             .dialog()
             .file()

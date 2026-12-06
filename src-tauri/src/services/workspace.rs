@@ -1,11 +1,28 @@
 use crate::{
-    config::{display_path, location_key},
+    config::{display_path, location_key, registry_path},
     error::{StudioError, StudioResult},
-    models::{CatalogEntry, ProjectMetadata, Settings},
+    models::{CatalogEntry, ProjectMetadata, Settings, WorkspaceFingerprint},
     services::{discovery, jobs::Jobs},
-    store::Store,
+    store::{FileStamp, Store},
 };
 use std::{collections::BTreeSet, path::Path};
+
+pub fn workspace_fingerprint(store: &Store) -> StudioResult<WorkspaceFingerprint> {
+    let registry_stamp = match registry_path() {
+        Ok(path) => FileStamp::for_path(&path)
+            .map(FileStamp::token)
+            .unwrap_or_else(|_| "error".into()),
+        Err(_) => "unconfigured".into(),
+    };
+    let store_stamp = store
+        .stamp()
+        .map(FileStamp::token)
+        .unwrap_or_else(|_| "error".into());
+    Ok(WorkspaceFingerprint {
+        registry_stamp,
+        store_stamp,
+    })
+}
 
 pub fn save_settings(store: &Store, jobs: &Jobs, settings: Settings) -> StudioResult<()> {
     if jobs.busy() {
