@@ -78,6 +78,16 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
 - **Decision:** Remove unused `react-router-dom` in Phase 03 and adopt a centralized typed `StudioRoute` registry (`src/app/routes.ts`) with `AppShell` + global shortcuts (`Ctrl+K`, `Ctrl+1..N`, `Ctrl+,`), directly translating `Pinora_Templat/UI_GPUI/src/app/` principles into idiomatic React + TypeScript.
 
 ### M-0011 — Allowlisted Backend External URL Opener Over Broad WebView `plugin-opener`
-- **Date:** 2026-12-06 (Phase 01)
+- **Date:** 2026-12-06 (Phase 01; backend removal completed Phase 02)
 - **Context:** `tauri-plugin-opener` and `@tauri-apps/plugin-opener` are currently unused; Phases 05–06 will need read-only links to GitHub pages.
-- **Decision:** Remove unused `tauri-plugin-opener` in Phase 02 and `@tauri-apps/plugin-opener` in Phase 03. When Phase 05 introduces GitHub links, expose a narrow Rust backend command that validates `https://github.com/...` URLs before invoking the OS browser, keeping WebView capabilities strictly minimal.
+- **Decision:** Remove unused `tauri-plugin-opener` in Phase 02 (completed in `2def71f`, removing 468 lines from `Cargo.lock`) and `@tauri-apps/plugin-opener` in Phase 03. When Phase 05 introduces GitHub links, expose a narrow Rust backend command that validates `https://github.com/...` URLs before invoking the OS browser, keeping WebView capabilities strictly minimal.
+
+### M-0012 — Dedicated `feature/studio-modernization` Publishing Branch
+- **Date:** 2026-12-06 (Phase 02)
+- **Context:** The project maintainer authorized publishing modernization milestones to a dedicated remote branch (`feature/studio-modernization`) on `Adeun-Ilemobola/pinora_studio` while keeping `main` protected.
+- **Decision:** Perform all Phase 02+ modernization commits and pushes exclusively on `feature/studio-modernization` (never pushing to `main`, never force-pushing or rewriting history, and never merging to `main` without explicit authorization).
+
+### M-0013 — Portable Integration Test Runner via `CARGO_BIN_EXE_pinora_studio`
+- **Date:** 2026-12-06 (Phase 02)
+- **Context:** Historical `src-tauri/src/tests.rs` hardcoded `../test/build/native/debug/pinora_studio.exe`, causing plain `cargo test` to fail unless a specific target dir was pre-built.
+- **Decision:** Move process-supervision integration tests into `src-tauri/tests/process_runner.rs` using `env!("CARGO_BIN_EXE_pinora_studio")` and `Jobs::with_worker_path(...)`, and place test scratch directories in `std::env::temp_dir()` with automatic `Drop` cleanup so `cargo test` works cleanly from any target directory with zero repository debris.

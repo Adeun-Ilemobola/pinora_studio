@@ -1,7 +1,7 @@
 # Pinora Studio — Verified Contracts & Metadata Schemas
 
-Last verified: 2026-12-06 (Phase 01)  
-Verified directly against `pinora_studio` (`ebcfdb5`), `pinora_cli/src/*`, and `Pinora_Templat/*`.
+Last verified: 2026-12-06 (Phase 02 Complete)  
+Verified directly against `pinora_studio` (`feature/studio-modernization`), `pinora_cli/src/*`, and `Pinora_Templat/*`.
 
 ## 1. Project Identification & Registry Contracts (CLI-Owned, Studio Read-Only)
 
@@ -77,41 +77,50 @@ Verified directly against `pinora_studio` (`ebcfdb5`), `pinora_cli/src/*`, and `
   - `metadata: Map<"<uuid>|<canonical_root_key>", { favorite, group, tags, notes, tasks }>` (max 1000 projects; notes ≤ 100,000 bytes; ≤ 30 tags; ≤ 500 tasks)
   - `history: Operation[]` (max 50 persisted summaries; raw `logs` stripped on persist)
 
-## 3. Studio Frontend ↔ Backend IPC Contract (Current Baseline)
+## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 02)
 
-### 3.1 Tauri Commands (`src-tauri/src/lib.rs` ↔ `src/lib/bridge.ts`)
+### 3.1 Structured Error Contract (`StudioError`)
+Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`, serialized across IPC as:
+```json
+{
+  "code": "io | invalid_path | config | discovery | registry | missing_executable | process | serialization | invalid_argument | unsupported | busy | not_found | store_corrupt | internal",
+  "message": "Actionable human-readable message",
+  "detail": "Optional underlying OS/serde context (omitted when None)"
+}
+```
+`src/lib/bridge.ts` unwraps all rejections via `parseBridgeError()` into `StudioCommandError` (preserving `.code`, `.detail`, and clean `toString() === message` for backward compatibility).
 
-| Command | Arguments | Return Type | Frontend Validation | Notes |
-| --- | --- | --- | --- | --- |
-| `load_workspace` | none | `Result<Workspace, String>` | `WorkspaceSchema.parse` | Reads store + CLI registry + inspects projects |
-| `save_settings` | `settings: Settings` | `Result<(), String>` | none (TS type only) | Rejected while a job is active |
-| `save_metadata` | `key: String, metadata: ProjectMetadata` | `Result<(), String>` | none (TS type only) | Verifies `key` exists in current workspace; deduplicates tags |
-| `import_project` | `root: String` | `Result<String, String>` | TS `string` | Canonicalizes path; adds to Studio catalog only |
-| `forget_catalog` | `key: String` | `Result<(), String>` | none | Refuses CLI-registered projects; **not currently wired in UI** |
-| `tool_diagnostics` | none | `Result<Diagnostics, String>` | `DiagnosticsSchema.parse` | Async `spawn_blocking`; checks `just`, `cargo`, `bun`, `git`, CLI `--version` & `help` |
-| `start_operation` | `request: JobRequest` | `Result<Operation, String>` | `OperationSchema.parse` | Async `spawn_blocking`; preflights CLI; spawns `--studio-worker` |
-| `list_operations` | none | `Result<Vec<Operation>, String>` | `OperationSchema.array().parse` | Merges persisted summaries with live in-memory runs |
-| `stop_operation` | `id: String` | `Result<(), String>` | none | Windows Job Object tree termination only |
-| `open_project_location` | `key: String, target: String, editor: bool` | `Result<(), String>` | none | Scoped to verified root/part/source; native `Code.exe -- <path>` or `explorer.exe` |
-| `export_operation` | `id: String` | `Result<Option<String>, String>` | TS `string \| null` | Native save dialog via `tauri-plugin-dialog` |
+### 3.2 Tauri Commands (`src-tauri/src/commands/*` ↔ `src/lib/bridge.ts`)
 
-### 3.2 Tauri Events
+| Command | Execution Mode | Arguments | Return Type | Frontend Validation | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `load_workspace` | `async` (`spawn_blocking`) | none | `StudioResult<Workspace>` | `WorkspaceSchema.parse` | Uses `FileStamp`-cached `Store::read()` + read-only registry + project inspection |
+| `workspace_fingerprint` | `async` (`spawn_blocking`) | none | `StudioResult<WorkspaceFingerprint>` | `WorkspaceFingerprintSchema.parse` | Two cheap `fs::metadata` stamps (`registry_stamp`, `store_stamp`); zero full disk reads |
+| `save_settings` | `async` (`spawn_blocking`) | `settings: Settings` | `StudioResult<()>` | TS type | Rejected with `ErrorCode::Busy` while active; emits `"studio-workspace-changed"` |
+| `save_metadata` | `async` (`spawn_blocking`) | `key: String, metadata: ProjectMetadata` | `StudioResult<()>` | TS type | Verifies `key`, deduplicates tags, emits `"studio-workspace-changed"` |
+| `import_project` | `async` (`spawn_blocking`) | `root: String` | `StudioResult<String>` | TS `string` | Platform-appropriate `location_key`; Studio catalog only; emits `"studio-workspace-changed"` |
+| `forget_catalog` | `async` (`spawn_blocking`) | `key: String` | `StudioResult<()>` | none | Refuses CLI-registered records (`ErrorCode::Unsupported`); emits `"studio-workspace-changed"`; UI trigger planned for Phase 04 |
+| `tool_diagnostics` | `async` (`spawn_blocking`) | none | `StudioResult<Diagnostics>` | `DiagnosticsSchema.parse` | Portable CLI discovery (`cli_found`, `cli_source`, `outdated_cli`) + independent `--version`/`help` contract check |
+| `runtime_capabilities` | `sync` (in-memory) | none | `RuntimeCapabilities` | `RuntimeCapabilitiesSchema.parse` | Exposes `{ supports_tree_stop, platform }` to replace UA sniffing |
+| `start_operation` | `async` (`spawn_blocking`) | `request: JobRequest` | `StudioResult<Operation>` | `OperationSchema.parse` | Preflights CLI; spawns `--studio-worker` under Win32 Job Object; emits `Created` event |
+| `list_operations` | `async` (`spawn_blocking`) | none | `StudioResult<Vec<Operation>>` | `OperationSchema.array().parse` | Reads `FileStamp`-cached history + merges live in-memory runs |
+| `stop_operation` | `sync` (non-blocking) | `id: String` | `StudioResult<()>` | none | Windows Job Object tree termination; emits `Stopping` event |
+| `open_project_location` | `async` (`spawn_blocking`) | `key: String, target: String, editor: bool` | `StudioResult<()>` | none | Scoped to inspected roots/parts/sources; normalizes Windows `\\?\` paths before invoking `Code.exe -- <path>` or `explorer.exe` |
+| `export_operation` | `async` (`spawn_blocking`) | `id: String` | `StudioResult<Option<String>>` | TS `string \| null` | Native save dialog via `tauri-plugin-dialog` |
+
+### 3.3 Tauri Events
 
 | Event Name | Direction | Payload | Purpose |
 | --- | --- | --- | --- |
-| `studio-operation` | Backend → Frontend | `id: String` | Signals throttled operation progress/log update or completion (frontend refetches via `list_operations`) |
+| `studio-operation-updated` | Backend → Frontend | `OperationEventPayload { kind: "created"\|"progress"\|"stopping"\|"completed"\|"failed"\|"cancelled", operation: Operation }` | Primary typed event carrying authoritative `Operation` snapshot; validated by `OperationEventPayloadSchema` in `use-workspace.ts` |
+| `studio-workspace-changed` | Backend → Frontend | `WorkspaceChangedPayload { reason: "operation_finished"\|"settings_saved"\|"metadata_saved"\|"catalog_updated", project_key?: string }` | Signals workspace-level state changes for Phase 03 event-driven refresh |
+| `studio-operation` *(legacy)* | Backend → Frontend | `id: String` | Retained during Phase 02 alongside `studio-operation-updated` for backward compatibility until Phase 03 removes polling |
 | `studio-close-blocked` | Backend → Frontend | `message: String` | Emitted when window close is intercepted while an operation is active |
 
-### 3.3 CLI Structured Progress Protocol (Stdout NDJSON)
-- **Verified in:** `pinora_cli/src/progress.rs`, `src-tauri/src/jobs.rs:434-439`, `src/lib/workspace.ts:30-37`
+### 3.4 CLI Structured Progress Protocol (Stdout NDJSON)
+- **Verified in:** `pinora_cli/src/progress.rs`, `src-tauri/src/services/jobs.rs`, `src/lib/workspace.ts:30-37`
 - **Fields:** `{ task: string, stage: "Started"|"Step"|"Finished"|"Failed"|"Complete", message: string, detail?: string | null, step: u64, total: u64 }`
 - **Semantics:** Non-JSON stdout lines are retained as raw log lines; `total == 0` renders indeterminate progress; process exit status (not `Finished` event) is authoritative for completion.
-
-### 3.4 Planned Phase 02 IPC Contract Extensions (Not Yet Implemented)
-- **Structured errors:** Commands will return `StudioError` serialized as `{ code: string, message: string, detail?: string }` (frontend `bridge.ts` will accept both structured errors and legacy strings).
-- **Runtime capabilities:** New `runtime_capabilities` command (or field on `Workspace`) exposing `{ supports_tree_stop: boolean, platform: string }` to eliminate `navigator.userAgent` platform sniffing in `Activity.tsx`.
-- **Operation push events:** `"studio-operation-updated"` (payload: `Operation`) and `"studio-operation-finished"` (payload: `{ id, action, status, project_key }`) to eliminate idle 850ms `list_operations` polling.
-- **Workspace fingerprint:** Lightweight `workspace_fingerprint` check (mtime/size of `esp_rust_projects.json` + `studio.json`) for debounced focus reconciliation.
 
 ## 4. Tauri Capabilities & Security Contract
 - **`src-tauri/capabilities/default.json`:** Main window permits only `core:default`, `dialog:allow-open`, and `clipboard-manager:allow-write-text`.

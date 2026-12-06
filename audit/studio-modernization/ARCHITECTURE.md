@@ -1,8 +1,8 @@
 # Pinora Studio — Current Architecture Overview
 
-Last verified: 2026-12-06 (Phase 01)  
-Baseline commits: `b37949f` (historical audit docs) & `ebcfdb5` (pre-modernization application working tree)  
-Target modernization architecture plans: [Phase 01 Backend & Frontend Plans](phases/phase-01-architecture-assessment/BACKEND_AND_FRONTEND_PLANS.md)
+Last verified: 2026-12-06 (Phase 02 Complete)  
+Active branch: `feature/studio-modernization`  
+Backend modernization completed (`0f25b4d`..`22eee65`); frontend modernization scheduled for Phase 03 ([Phase 01 Backend & Frontend Plans](phases/phase-01-architecture-assessment/BACKEND_AND_FRONTEND_PLANS.md)).
 
 ## 1. High-Level System Architecture
 
@@ -16,14 +16,14 @@ flowchart LR
         CSS["App.css (3,524 lines / 3,045 non-empty, hand-written tokens + styles)"]
     end
 
-    subgraph Backend["Tauri 2 + Rust (src-tauri/src/)"]
+    subgraph Backend["Tauri 2 + Rust (src-tauri/src/) — Modernized in Phase 02"]
         Main["main.rs (--studio-worker dispatch or run())"]
-        Lib["lib.rs (11 #[tauri::command] handlers + Backend state)"]
-        Disc["discovery.rs (CLI registry + project/part/module inspection)"]
-        Store["store.rs (Schema v1 JSON, atomic replace + .bak + lock)"]
-        Jobs["jobs.rs + process_tree.rs (Serialized CLI runner + Win32 Job Object)"]
-        Tools["tools.rs (CLI/tool discovery, help preflight, VS Code / Explorer launch)"]
-        Models["models.rs (Shared serde structs)"]
+        Lib["lib.rs (80L bootstrap, Backend state, close guard)"]
+        Cmd["commands/{workspace,operations,tools}.rs (13 thin async/sync IPC handlers)"]
+        ErrCfg["error.rs (StudioError) + config.rs (paths, RuntimeCapabilities)"]
+        Store["store.rs (Schema v1 JSON, atomic replace + .bak + lock + FileStamp cache)"]
+        Svc["services/{registry,discovery,workspace,jobs,process_tree,tools}.rs"]
+        Models["models.rs (DTOs + typed event payloads)"]
     end
 
     subgraph External["Host Filesystem & CLI"]
@@ -37,31 +37,38 @@ flowchart LR
     App --> Views
     App --> Hook
     Hook --> Bridge
-    Bridge <-->|"Tauri IPC + Events"| Lib
-    Lib --> Disc
-    Lib --> Store
-    Lib --> Jobs
-    Lib --> Tools
-    Disc --> Reg
-    Disc --> Projects
+    Bridge <-->|"Tauri IPC + Typed Events"| Cmd
+    Lib --> Cmd
+    Cmd --> Svc
+    Svc --> Store
+    Svc --> ErrCfg
+    Svc --> Reg
+    Svc --> Projects
     Store --> StudioData
-    Jobs -->|"Win32 Job Object"| CLI
+    Svc -->|"Win32 Job Object"| CLI
     CLI --> Projects
 ```
 
-## 2. Rust Backend Modules (`src-tauri/src/`)
+## 2. Rust Backend Modules (`src-tauri/src/` & `src-tauri/tests/` — Post-Phase 02)
 
-| Module | Lines | Responsibility | Current Architectural Strengths | Current Gaps / Phase 01–02 Targets |
-| --- | ---: | --- | --- | --- |
-| `main.rs` | 8 | Process entry + `--studio-worker` pre-Tauri dispatch | Clean separation of worker subprocess mode | Keep minimal |
-| `lib.rs` | 275 | Tauri app bootstrap, close-guard, and 11 IPC handlers | Thin-ish handlers, single log plugin, explicit close prevention during active jobs | All errors are opaque `String`; inline orchestration/export formatting in handlers; unused `tauri-plugin-opener` dep in `Cargo.toml` |
-| `models.rs` | 169 | All DTOs & persisted store structs | Concise, single source of serde types | Stringly-typed enums (`status`, `kind`, `action`, `theme`, `view`) rather than Rust enums |
-| `discovery.rs` | 308 | Registry path resolution, ancestor discovery, project inspection, module & justfile detection, name validation | Solid UUID/root verification, duplicate detection, UNC path display normalization | Hardcoded 10-entry `FAMILIES` table; assumes Tauri `UI/package.json` only (no GPUI / `pinora.toml` awareness); mixed responsibilities |
-| `store.rs` | 127 | Schema v1 persistence, atomic write, `.bak`, `studio.lock`, validation | Fail-closed corruption handling, deterministic bounds checks | Plain `String` errors; synchronous blocking I/O |
-| `jobs.rs` | 486 | Serialized job queue, `RunnerLease`, worker handshake, dual stdout/stderr readers, NDJSON progress parsing, history persistence | Strong process supervision, bounded logs, exit-beats-Finished semantics | Large file with very long single-line expressions (up to 545 chars); combines argument preparation, execution, progress parsing, and persistence |
-| `process_tree.rs` | 86 | Windows Job Object (`KILL_ON_JOB_CLOSE`) attachment, termination, active count | Clean OS boundary; intentional non-Windows stub | Well-scoped |
-| `tools.rs` | 202 | Program lookup, CLI `--version`/`help` preflight, VS Code & file manager launch | Argument-based process spawn (no `cmd /C`), 5s diagnostic timeout | **Hardcoded personal fallback path** `C:/Dev/Pinora/pinora_cli/target/debug/pinora.exe` at line 48; synchronous `thread::sleep` polling in `capture()` |
-| `tests.rs` | 501 | 11 unit + process-supervision integration tests | Thorough coverage of registry, store, validation, streams, leases, cancellation | Hardcodes `../test/build/native/debug/pinora_studio.exe` for worker path |
+| Module | Lines | Responsibility | Integration Readiness (Phases 05–09) |
+| --- | ---: | --- | --- |
+| `main.rs` | 9 | Process entry + `--studio-worker` pre-Tauri dispatch | Stable |
+| `lib.rs` | 80 | Tauri app bootstrap, `Backend` state (`store`, `jobs`, `capabilities`), close guard, command registration | Add future service state fields (`repo_cache`) & command registrations cleanly here |
+| `error.rs` | 118 | `ErrorCode` (14 categories) + serializable `StudioError` (`code`, `message`, optional `detail`) | Reused by all future Git, GitHub, Template, CLI, and Studio services |
+| `config.rs` | 86 | `RuntimeCapabilities`, `registry_path`, `display_path`, `normalize_external_path` (strips Windows `\\?\`), platform `location_key`, `validate_project_name` | Extend with configured repo/template path resolution in Phases 05–06 |
+| `models.rs` | 221 | Shared serde DTOs, `WorkspaceFingerprint`, extended `Diagnostics`, typed `OperationEventPayload` & `WorkspaceChangedPayload` | Extend with domain models per future phase |
+| `store.rs` | 277 | Atomic schema-v1 `studio.json` (`.bak`, `studio.lock`, fail-closed) + `FileStamp` (`mtime + len`) read cache | Ready for backward-compatible additive settings (`#[serde(default)]`) |
+| `commands/workspace.rs` | 101 | Thin async `spawn_blocking` handlers (`load_workspace`, `workspace_fingerprint`, `save_settings`, `save_metadata`, `import_project`, `forget_catalog`) emitting `"studio-workspace-changed"` | Stable |
+| `commands/operations.rs` | 95 | Thin handlers (`start_operation`, `list_operations`, `stop_operation`, `export_operation`) | Stable |
+| `commands/tools.rs` | 40 | Thin handlers (`tool_diagnostics`, `open_project_location`, `runtime_capabilities`) | Stable |
+| `services/registry.rs` | 62 | Read-only CLI `esp_rust_projects.json` reader & ancestor root resolution | Reused by Phase 07 CLI Management & Phase 08 Projects |
+| `services/discovery.rs` | 322 | Project inspection (`.pinora/project_config.json`, provenance, parts, justfile, source families) | Extend with `pinora.toml` + GPUI UI detection in Phases 06 & 08 |
+| `services/workspace.rs` | 144 | Settings/metadata/catalog mutations, location resolution, lightweight `workspace_fingerprint` | Stable |
+| `services/jobs.rs` | 748 | Serialized `Jobs` runner, `RunnerLease`, worker handshake, dual readers, `VecDeque` log ring, bounded 10s teardown settle, typed event emission, log export formatting | Preserves all process safety guarantees |
+| `services/process_tree.rs` | 115 | Preserved Win32 Job Object (`KILL_ON_JOB_CLOSE`) whole-tree supervision | Preserved untouched in core OS contract |
+| `services/tools.rs` | 407 | Portable CLI discovery (`settings` → `PINORA_CLI_PATH` → `PATH` → Cargo bin), separate discovery vs contract evaluation (detects legacy CLI), normalized external VS Code / File Explorer launching | Extend with allowlisted GitHub URL opener in Phase 05 & deeper CLI inspection in Phase 07 |
+| `tests.rs` + `tests/process_runner.rs` | 606 + 229 | 15 fast Rust unit/contract tests + 3 portable Windows worker integration tests (`CARGO_BIN_EXE_pinora_studio`, temp-dir `Drop` cleanup) | Clean template for Phase 05–09 service tests |
 
 ## 3. React/TypeScript Frontend (`src/`)
 
