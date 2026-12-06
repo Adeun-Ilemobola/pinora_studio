@@ -1,0 +1,39 @@
+# Pinora Studio Modernization Program
+
+Centralized documentation cache, architectural ledger, phase reports, and Git checkpoint register for the incremental modernization of **Pinora Studio** (`C:\Dev\Pinora\pinora_studio`).
+
+> **Historical audit records preserved:** Prior 2026-11-05 audit records remain untouched under [`../documentation/`](../documentation/) and [`../issues/`](../issues/).
+
+## Program Navigation
+
+| Document | Purpose |
+| --- | --- |
+| [STATUS.md](STATUS.md) | Concise master status & handoff anchor (start here to resume work without repeating audits) |
+| [DECISIONS.md](DECISIONS.md) | Retained historical decisions (`D-*`) and modernization decisions (`M-*`) |
+| [REPOSITORY_INVENTORY.md](REPOSITORY_INVENTORY.md) | Verified state of `pinora_studio`, `Pinora_Templat`, and `pinora_cli` (branches, commits, layouts) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Current frontend/backend architecture map and modernization targets |
+| [CONTRACTS.md](CONTRACTS.md) | Verified CLI registry, `pinora.toml`, `studio.json`, Tauri IPC, and security contracts |
+| [FINDINGS.md](FINDINGS.md) | Phase 00 historical audit verification classifications and newly identified modernization findings |
+| [COMMIT_HISTORY.md](COMMIT_HISTORY.md) | Mandatory Git checkpoint commit register per phase |
+
+## Modernization Phases
+
+| Phase | Directory | Status |
+| --- | --- | --- |
+| Phase 00 — Audit verification & baseline | [phase-00-audit-verification](phases/phase-00-audit-verification/README.md) | Completing (Checkpoint Commit Pending) |
+| Phase 01 — Architecture assessment | `phases/phase-01-architecture-assessment/` | Pending |
+| Phase 02 — Rust backend modernization | `phases/phase-02-backend-modernization/` | Pending |
+| Phase 03 — Frontend modernization | `phases/phase-03-frontend-modernization/` | Pending |
+| Phase 04 — Stabilization checkpoint | `phases/phase-04-stabilization/` | Pending |
+| Phase 05 — Repository intelligence | `phases/phase-05-repository-intelligence/` | Pending |
+| Phase 06 — Template workspace | `phases/phase-06-template-workspace/` | Pending |
+| Phase 07 — CLI management | `phases/phase-07-cli-management/` | Pending |
+| Phase 08 — Project management | `phases/phase-08-project-management/` | Pending |
+| Phase 09 — Studio self-management | `phases/phase-09-studio-management/` | Pending |
+| Phase 10 — Final integration | `phases/phase-10-final-integration/` | Pending |
+
+## Revalidation Rules
+
+Cached documentation in this directory is tied to repository commit anchors and file paths. Revalidate a document whenever:
+- `pinora_studio` HEAD or working-tree files in `src/` or `src-tauri/` change relative to the commit recorded in [STATUS.md](STATUS.md).
+- `Pinora_Templat` (`main` or `feature/ui-gpui-migration`) or `pinora_cli` (`main`) advances past the commit hashes recorded in [REPOSITORY_INVENTORY.md](REPOSITORY_INVENTORY.md).
