@@ -7,9 +7,7 @@
   ],
   "permissions": [
     "core:default",
-    "opener:default",
-    "dialog:default",
-    "clipboard-manager:default",
-    "log:default"
+    "dialog:allow-open",
+    "clipboard-manager:allow-write-text"
   ]
 }

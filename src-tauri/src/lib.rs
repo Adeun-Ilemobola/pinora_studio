@@ -1,147 +1,223 @@
-use serde::{Deserialize, Serialize};
-use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use tauri::Emitter;
-use tauri_plugin_log::{Target, TargetKind};
+pub mod discovery;
+pub mod jobs;
+pub mod models;
+mod process_tree;
+pub mod store;
+mod tools;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct ProjectConfig {
-    pub project_name: String,
-    // pub project_path: String,
-    pub firmware_path: String,
-    pub ui_path: String,
-    pub id: String,
-    pub build_command: String,
-    pub flash_command: String,
-    pub install_components: Vec<String>,
-}
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub enum ReactMessage {
-    Success { text: String },
-    Error { text: String },
-}
-#[derive(Debug, Serialize, Clone, Copy, Deserialize)]
-pub enum ProgressType {
-    Started,
-    Step,
-    Finished,
-    Failed,
-    Complete
-}
-#[derive(Debug, Serialize, Clone, Deserialize)]
-pub struct ProgressLogShape {
-    pub task: String,
-    pub stage: ProgressType,
-    pub message: String,
-    pub detail: Option<String>,
-    pub step: u32,
-    pub total: u32,
-    
-}
+use models::*;
+use std::{path::PathBuf, sync::Arc};
+use tauri::Manager;
 
+pub struct Backend {
+    pub store: Arc<store::Store>,
+    pub jobs: Arc<jobs::Jobs>,
+}
 #[tauri::command]
-fn open_vs_code(path: String) -> Result<ReactMessage, String> {
-    let folder = PathBuf::from(&path);
-
-    if !folder.exists() {
-        return Ok(ReactMessage::Error {
-            text: format!("Folder does not exist: {}", path),
-        });
-    }
-
-    if !folder.is_dir() {
-        return Ok(ReactMessage::Error {
-            text: format!("Path is not a directory: {}", path),
-        });
-    }
-
-    let status = Command::new("cmd")
-        .args(["/C", "code"])
-        .arg(&path)
-        .status()
-        .map_err(|err| format!("Failed to run VS Code: {}", err))?;
-
-    let text = if status.success() {
-        "VS Code opened successfully.".to_string()
-    } else {
-        format!("VS Code exited with status: {}", status)
-    };
-
-    if status.success() {
-        Ok(ReactMessage::Success { text })
-    } else {
-        Ok(ReactMessage::Error { text })
-    }
+fn load_workspace(state: tauri::State<'_, Backend>) -> Result<Workspace, String> {
+    discovery::load(&state.store)
 }
-
 #[tauri::command]
-async fn create_project(app: tauri::AppHandle, name: String, path: String) -> Result<(), String> {
+fn save_settings(state: tauri::State<'_, Backend>, settings: Settings) -> Result<(), String> {
+    if state.jobs.busy() {
+        return Err("Wait for the active operation before changing tool settings".into());
+    }
+    state.store.update(|data| {
+        data.settings = settings;
+        Ok(())
+    })
+}
+#[tauri::command]
+fn save_metadata(
+    state: tauri::State<'_, Backend>,
+    key: String,
+    mut metadata: ProjectMetadata,
+) -> Result<(), String> {
+    let workspace = discovery::load(&state.store)?;
+    if !workspace.projects.iter().any(|p| p.key == key) {
+        return Err("Project association changed; refresh before saving".into());
+    }
+    metadata.tags = metadata
+        .tags
+        .into_iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    state.store.update(|data| {
+        data.metadata.insert(key, metadata);
+        Ok(())
+    })
+}
+#[tauri::command]
+fn import_project(state: tauri::State<'_, Backend>, root: String) -> Result<String, String> {
+    let root =
+        std::fs::canonicalize(root).map_err(|e| format!("Cannot open this location: {e}"))?;
+    if !root.is_dir() {
+        return Err("Select a directory".into());
+    }
+    let root = discovery::display(&root);
+    let snapshot = discovery::load(&state.store)?;
+    if let Some(existing) = snapshot
+        .projects
+        .iter()
+        .find(|p| p.root.eq_ignore_ascii_case(&root))
+    {
+        return Ok(existing.key.clone());
+    }
+    let project = discovery::inspect(
+        std::path::Path::new(&root),
+        &uuid::Uuid::new_v4().to_string(),
+        false,
+    );
+    state.store.update(|data| {
+        data.catalog.push(CatalogEntry {
+            root,
+            id: project.id.clone(),
+        });
+        Ok(())
+    })?;
+    Ok(project.key)
+}
+#[tauri::command]
+fn forget_catalog(state: tauri::State<'_, Backend>, key: String) -> Result<(), String> {
+    let workspace = discovery::load(&state.store)?;
+    let project = workspace
+        .projects
+        .iter()
+        .find(|p| p.key == key)
+        .ok_or("Project not found")?;
+    if project.registered {
+        return Err("This is a CLI registry record. Studio cannot unregister it.".into());
+    }
+    state.store.update(|data| {
+        data.catalog.retain(|c| c.root != project.root);
+        Ok(())
+    })
+}
+#[tauri::command]
+async fn tool_diagnostics(state: tauri::State<'_, Backend>) -> Result<Diagnostics, String> {
+    let settings = state.store.read()?.settings;
+    tauri::async_runtime::spawn_blocking(move || tools::diagnose(&settings))
+        .await
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
+async fn start_operation(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Backend>,
+    request: JobRequest,
+) -> Result<Operation, String> {
+    let store = Arc::clone(&state.store);
+    let jobs = Arc::clone(&state.jobs);
     tauri::async_runtime::spawn_blocking(move || {
-        println!("Creating project: {} at path: {}", name, path);
-
-        let mut child = Command::new("pinora")
-            .arg("create")
-            .arg(&name)
-            .arg("--path")
-            .arg(&path)
-            .stdout(Stdio::piped())
-            .spawn()
-            .map_err(|err| err.to_string())?;
-
-        let stdout = child.stdout.take().ok_or("Failed to capture CLI output")?;
-
-        let reader = BufReader::new(stdout);
-
-        
-        for line in reader.lines() {
-            let line = line.map_err(|err| err.to_string())?;
-
-            println!("[pinora] {}", line); // debugging only
-
-            match serde_json::from_str::<ProgressLogShape>(&line) {
-                Ok(progress) => {
-                    app.emit("build-progress", progress)
-                        .map_err(|err| err.to_string())?;
-                }
-
-                Err(_) => {
-                    // Ordinary CLI output if Pinora ever prints non-JSON stdout
-                    app.emit("build-log", line).map_err(|err| err.to_string())?;
-                }
-            }
+        if jobs.busy() {
+            return Err("Another operation owns the runner. Finish or stop it first.".into());
         }
-
-        let status = child.wait().map_err(|err| err.to_string())?;
-
-        if status.success() {
-            Ok(())
-        } else {
-            Err("CLI failed to create project.".to_string())
+        let workspace = discovery::load(&store)?;
+        let diagnostics = tools::diagnose(&workspace.store.settings);
+        if !diagnostics.compatible {
+            return Err(format!("CLI preflight failed: {}", diagnostics.detail));
         }
+        let worker = jobs::prepare(&request, &workspace.store.settings, &workspace)?;
+        jobs.start(worker, request, Some(app), store)
     })
     .await
-    .map_err(|err| err.to_string())?
+    .map_err(|e| e.to_string())?
 }
-
 #[tauri::command]
-fn load_database() -> Result<Vec<ProjectConfig>, String> {
-    let home_dir = dirs::home_dir().ok_or("Failed to get home directory")?;
-
-    let db_path = home_dir.join("esp_rust_projects.json");
-
-    if !db_path.exists() {
-        return Ok(Vec::new());
+fn list_operations(state: tauri::State<'_, Backend>) -> Result<Vec<Operation>, String> {
+    let mut runs = state.store.read()?.history;
+    for current in state.jobs.snapshot()? {
+        runs.retain(|r| r.id != current.id);
+        runs.push(current);
     }
-
-    let db_content = std::fs::read_to_string(&db_path).map_err(|err| err.to_string())?;
-
-    let data: Vec<ProjectConfig> =
-        serde_json::from_str(&db_content).map_err(|err| err.to_string())?;
-
-    Ok(data)
+    runs.sort_by_key(|r| std::cmp::Reverse(r.started));
+    runs.truncate(50);
+    Ok(runs)
 }
-
+#[tauri::command]
+fn stop_operation(state: tauri::State<'_, Backend>, id: String) -> Result<(), String> {
+    state.jobs.stop(&id)
+}
+#[tauri::command]
+fn open_project_location(
+    state: tauri::State<'_, Backend>,
+    key: String,
+    target: String,
+    editor: bool,
+) -> Result<(), String> {
+    let workspace = discovery::load(&state.store)?;
+    let project = workspace
+        .projects
+        .iter()
+        .find(|p| p.key == key)
+        .ok_or("Refresh the project catalog first")?;
+    let path = if target == "root" {
+        project.root.clone()
+    } else if let Some(part) = project
+        .parts
+        .iter()
+        .find(|p| p.kind == target && p.available)
+    {
+        part.path.clone()
+    } else if let Some(source) = project
+        .sources
+        .iter()
+        .find(|p| p.name == target && p.available)
+    {
+        source.firmware.clone()
+    } else {
+        return Err("This inspected project location is not available".into());
+    };
+    tools::open_location(std::path::Path::new(&path), editor)
+}
+#[tauri::command]
+async fn export_operation(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Backend>,
+    id: String,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let runs = list_operations(state)?;
+    let op = runs
+        .iter()
+        .find(|r| r.id == id)
+        .ok_or("Operation not found")?
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let choice = app
+            .dialog()
+            .file()
+            .set_file_name(format!("pinora-{}.txt", op.id))
+            .add_filter("Text log", &["txt"])
+            .blocking_save_file();
+        let Some(choice) = choice else {
+            return Ok(None);
+        };
+        let path = choice.into_path().map_err(|e| e.to_string())?;
+        let mut text = format!(
+            "{}\n{}\n{}\nStatus: {}\n{}\nEarlier lines omitted: {}\n\n",
+            op.label, op.command, op.cwd, op.status, op.message, op.dropped
+        );
+        if op.logs.is_empty() {
+            text.push_str(
+                "Raw logs are kept only for this session; this is a persisted summary.\n",
+            );
+        }
+        for line in op.logs {
+            text.push_str(&format!(
+                "[{} {} {}] {}\n",
+                line.sequence, line.time, line.stream, line.text
+            ));
+        }
+        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        Ok(Some(discovery::display(&path)))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -150,19 +226,53 @@ pub fn run() {
                 .level(tauri_plugin_log::log::LevelFilter::Info)
                 .build(),
         )
-        .plugin(
-            tauri_plugin_log::Builder::new()
-                .level(tauri_plugin_log::log::LevelFilter::Info)
-                .build(),
-        )
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let home = std::env::var_os("PINORA_STUDIO_HOME")
+                .map(PathBuf::from)
+                .unwrap_or(app.path().app_data_dir()?);
+            app.manage(Backend {
+                store: Arc::new(store::Store::new(home.join("studio.json"))),
+                jobs: Arc::new(jobs::Jobs::default()),
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
-            create_project,
-            load_database,
-            open_vs_code
+            load_workspace,
+            save_settings,
+            save_metadata,
+            import_project,
+            forget_catalog,
+            tool_diagnostics,
+            start_operation,
+            list_operations,
+            stop_operation,
+            open_project_location,
+            export_operation
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("Could not initialize Pinora Studio")
+        .run(|app, event| match event {
+            tauri::RunEvent::WindowEvent {
+                event: tauri::WindowEvent::CloseRequested { api, .. },
+                ..
+            } if app.state::<Backend>().jobs.busy() => {
+                api.prevent_close();
+                if let Some(window) = app.get_webview_window("main") {
+                    use tauri::Emitter;
+                    let _ = window.emit(
+                        "studio-close-blocked",
+                        "Stop or finish the active operation before closing Studio.",
+                    );
+                }
+            }
+            tauri::RunEvent::ExitRequested { api, .. } if app.state::<Backend>().jobs.busy() => {
+                api.prevent_exit()
+            }
+            _ => {}
+        });
 }
+
+#[cfg(test)]
+mod tests;
