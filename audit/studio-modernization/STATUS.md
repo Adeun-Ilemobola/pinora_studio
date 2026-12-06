@@ -1,12 +1,12 @@
 # Pinora Studio Modernization — Master Status
 
-- **Program status:** Phase 01 in progress (stopping at Phase 01 checkpoint upon commit)
+- **Program status:** Phase 01 Complete (stopped at Phase 01 checkpoint; ready for Phase 02 authorization)
 - **Last updated:** 2026-12-06
 - **Active repository:** `C:\Dev\Pinora\pinora_studio` (sole writable target)
 - **Git branch:** `main`
 - **Starting base commit:** `94631d5991f55f411e51d29b274c9e94d03ae3f0` (`feat(projects): consolidate project workflows in dashboard`, 2026-09-18)
 - **Pre-modernization baseline commits:** `b37949f` (2026-11-05 historical audit records) & `ebcfdb5` (pre-modernization application working tree; `.claude/launch.json` preserved untracked)
-- **Last validated modernization commit:** *(pending Phase 01 checkpoint commit — see [COMMIT_HISTORY.md](COMMIT_HISTORY.md))*
+- **Last validated modernization commit:** `5e92727b37c256924fe9cc7e6542c65181fdf8a2` (Phase 01 deliverable; see [COMMIT_HISTORY.md](COMMIT_HISTORY.md))
 - **Studio version:** `0.1.0` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json` all aligned)
 - **Working-tree status:** Clean except excluded local `.claude/launch.json` (`MOD-0001` resolved)
 
@@ -15,7 +15,7 @@
 | Phase | Name | Status | Validated Commit | Report |
 | --- | --- | --- | --- | --- |
 | 00 | Verify existing audits & baseline | Complete | `c09f511` | [phase-00-audit-verification/README.md](phases/phase-00-audit-verification/README.md) |
-| 01 | Architecture assessment | In Progress (Checkpoint Ready) | Pending | [phase-01-architecture-assessment/README.md](phases/phase-01-architecture-assessment/README.md) |
+| 01 | Architecture assessment | Complete | `5e92727` | [phase-01-architecture-assessment/README.md](phases/phase-01-architecture-assessment/README.md) |
 | 02 | Rust backend modernization | Pending | — | — |
 | 03 | Frontend modernization | Pending | — | — |
 | 04 | Stabilization checkpoint | Pending | — | — |

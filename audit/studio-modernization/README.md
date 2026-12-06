@@ -21,7 +21,7 @@ Centralized documentation cache, architectural ledger, phase reports, and Git ch
 | Phase | Directory | Status |
 | --- | --- | --- |
 | Phase 00 — Audit verification & baseline | [phase-00-audit-verification](phases/phase-00-audit-verification/README.md) | Complete (`c09f511`) |
-| Phase 01 — Architecture assessment | [phase-01-architecture-assessment](phases/phase-01-architecture-assessment/README.md) | Completing (Checkpoint Commit Pending) |
+| Phase 01 — Architecture assessment | [phase-01-architecture-assessment](phases/phase-01-architecture-assessment/README.md) | Complete (`5e92727`) |
 | Phase 02 — Rust backend modernization | `phases/phase-02-backend-modernization/` | Pending |
 | Phase 03 — Frontend modernization | `phases/phase-03-frontend-modernization/` | Pending |
 | Phase 04 — Stabilization checkpoint | `phases/phase-04-stabilization/` | Pending |
