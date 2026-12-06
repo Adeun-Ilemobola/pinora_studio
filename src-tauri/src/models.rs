@@ -164,7 +164,13 @@ pub struct ToolInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Diagnostics {
     pub cli_path: String,
+    #[serde(default)]
+    pub cli_found: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cli_source: Option<String>,
     pub compatible: bool,
+    #[serde(default)]
+    pub outdated_cli: bool,
     pub version: String,
     pub detail: String,
     pub tools: Vec<ToolInfo>,

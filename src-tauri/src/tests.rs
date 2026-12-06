@@ -551,3 +551,39 @@ fn external_path_normalization_strips_verbatim_preserves_unc_spaces_and_unicode(
         assert!(editor_args[1].ends_with("café & spaces"));
     }
 }
+
+#[test]
+fn cli_contract_evaluation_distinguishes_compatible_outdated_and_partial_builds() {
+    use crate::error::StudioError;
+    use crate::services::tools::evaluate_cli_contract;
+
+    let full_help = "pinora create <name> [--template <dir>] [--ref <ref>]\npinora check\npinora test\npinora dev\npinora listcomponents";
+    let (compat, outdated, version, _) =
+        evaluate_cli_contract(Ok("pinora 0.1.0".into()), Ok(full_help.into()));
+    assert!(compat);
+    assert!(!outdated);
+    assert_eq!(version, "pinora 0.1.0");
+
+    // Known legacy installed CLI rejects --version with "Run 'esp help'"
+    let (compat, outdated, version, detail) = evaluate_cli_contract(
+        Err(StudioError::process(
+            "Diagnostic exited exit code: 1: [ERROR] Usage: Unknown command '--version'. Run 'esp help' to see them all.",
+        )),
+        Ok("Available commands:\n  create <name>\n  build\n  listcomponents".into()),
+    );
+    assert!(!compat);
+    assert!(outdated);
+    assert_eq!(version, "Legacy (pre-contract)");
+    assert!(detail.contains("outdated Pinora CLI"));
+
+    // Binary reporting 0.1.0 but missing required help tokens
+    let (compat, outdated, version, detail) = evaluate_cli_contract(
+        Ok("pinora 0.1.0".into()),
+        Ok("pinora create\npinora build\nlistcomponents".into()),
+    );
+    assert!(!compat);
+    assert!(outdated);
+    assert_eq!(version, "pinora 0.1.0");
+    assert!(detail.contains("--template"));
+    assert!(detail.contains("pinora check"));
+}

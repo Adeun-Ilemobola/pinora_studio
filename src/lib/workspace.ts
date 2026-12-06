@@ -105,7 +105,10 @@ export const WorkspaceSchema = z.object({
 export type Workspace = z.infer<typeof WorkspaceSchema>;
 export const DiagnosticsSchema = z.object({
   cli_path: z.string(),
+  cli_found: z.boolean().optional(),
+  cli_source: z.string().nullish(),
   compatible: z.boolean(),
+  outdated_cli: z.boolean().optional(),
   version: z.string(),
   detail: z.string(),
   tools: z.array(z.object({

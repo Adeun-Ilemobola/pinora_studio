@@ -11,6 +11,22 @@ use std::{
     time::{Duration, Instant},
 };
 
+const REQUIRED_HELP_TOKENS: &[&str] = &[
+    "--template",
+    "--ref",
+    "pinora check",
+    "pinora test",
+    "pinora dev",
+    "listcomponents",
+];
+
+/// Represents a discovered CLI binary together with how it was located.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscoveredCli {
+    pub path: PathBuf,
+    pub source: &'static str,
+}
+
 pub fn command(executable: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut cmd = Command::new(executable);
     #[cfg(windows)]
@@ -21,49 +37,109 @@ pub fn command(executable: impl AsRef<std::ffi::OsStr>) -> Command {
     cmd
 }
 
+fn is_executable_file(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path)
+            .map(|m| m.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
 pub fn find_program(name: &str) -> Option<PathBuf> {
     let path = Path::new(name);
     if path.is_absolute() {
-        return path.is_file().then(|| path.to_path_buf());
+        return is_executable_file(path).then(|| path.to_path_buf());
     }
     std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).find_map(|dir| {
         #[cfg(windows)]
-        let p = dir.join(format!("{}.exe", name.trim_end_matches(".exe")));
+        let candidate = dir.join(format!("{}.exe", name.trim_end_matches(".exe")));
         #[cfg(not(windows))]
-        let p = dir.join(name);
-        p.is_file().then_some(p)
+        let candidate = dir.join(name);
+        is_executable_file(&candidate).then_some(candidate)
     })
 }
 
-pub fn cli_path(settings: &Settings) -> StudioResult<PathBuf> {
-    if !settings.cli_path.trim().is_empty() {
-        let path = PathBuf::from(&settings.cli_path);
-        if !path.is_absolute() || !path.is_file() {
-            return Err(StudioError::invalid_path(
-                "CLI path must point to an existing absolute executable path. Select pinora.exe in Settings.",
-            ));
-        }
-        #[cfg(windows)]
-        if path
-            .extension()
-            .is_none_or(|ext| !ext.eq_ignore_ascii_case("exe"))
-        {
-            return Err(StudioError::invalid_argument(
-                "Choose a native .exe, not a shell script.",
-            ));
-        }
-        return Ok(path);
+fn validate_explicit_executable(raw: &str, label: &str) -> StudioResult<PathBuf> {
+    let path = PathBuf::from(raw.trim());
+    if !path.is_absolute() || !is_executable_file(&path) {
+        return Err(StudioError::invalid_path(format!(
+            "{label} must point to an existing absolute executable path. Select pinora in Settings."
+        )));
     }
-    find_program("pinora")
-        .or_else(|| {
-            let reference = PathBuf::from("C:/Dev/Pinora/pinora_cli/target/debug/pinora.exe");
-            reference.is_file().then_some(reference)
-        })
-        .ok_or_else(|| {
-            StudioError::missing_executable(
-                "Pinora CLI was not found. Set an executable path in Settings; Studio will not install or rebuild it.",
-            )
-        })
+    #[cfg(windows)]
+    if path
+        .extension()
+        .is_none_or(|ext| !ext.eq_ignore_ascii_case("exe"))
+    {
+        return Err(StudioError::invalid_argument(
+            "Choose a native .exe, not a shell script.",
+        ));
+    }
+    Ok(path)
+}
+
+/// Discovers the Pinora CLI executable without any hardcoded developer paths.
+/// Precedence:
+/// 1. Explicit `settings.cli_path`
+/// 2. `PINORA_CLI_PATH` environment variable
+/// 3. System `PATH` (`pinora` / `pinora.exe`)
+/// 4. User Cargo bin directory (`$HOME/.cargo/bin/pinora[.exe]`)
+pub fn discover_cli(settings: &Settings) -> StudioResult<DiscoveredCli> {
+    if !settings.cli_path.trim().is_empty() {
+        let path = validate_explicit_executable(&settings.cli_path, "CLI path")?;
+        return Ok(DiscoveredCli {
+            path,
+            source: "settings",
+        });
+    }
+
+    if let Some(env_val) = std::env::var_os("PINORA_CLI_PATH") {
+        let text = env_val.to_string_lossy();
+        if !text.trim().is_empty() {
+            let path = validate_explicit_executable(&text, "PINORA_CLI_PATH")?;
+            return Ok(DiscoveredCli {
+                path,
+                source: "env",
+            });
+        }
+    }
+
+    if let Some(path) = find_program("pinora") {
+        return Ok(DiscoveredCli {
+            path,
+            source: "path",
+        });
+    }
+
+    if let Some(home) = dirs::home_dir() {
+        #[cfg(windows)]
+        let cargo_bin = home.join(".cargo/bin/pinora.exe");
+        #[cfg(not(windows))]
+        let cargo_bin = home.join(".cargo/bin/pinora");
+        if is_executable_file(&cargo_bin) {
+            return Ok(DiscoveredCli {
+                path: cargo_bin,
+                source: "cargo_bin",
+            });
+        }
+    }
+
+    Err(StudioError::missing_executable(
+        "Pinora CLI was not found on PATH or in Cargo bin. Configure an executable path in Settings or set PINORA_CLI_PATH; Studio will not install or rebuild it.",
+    ))
+}
+
+pub fn cli_path(settings: &Settings) -> StudioResult<PathBuf> {
+    discover_cli(settings).map(|found| found.path)
 }
 
 fn capture(mut command: Command) -> StudioResult<String> {
@@ -138,10 +214,67 @@ fn capture(mut command: Command) -> StudioResult<String> {
     Ok(stdout.trim().to_string())
 }
 
+/// Evaluates captured `--version` and `help` output to separate CLI discovery
+/// from CLI contract compatibility and identify known outdated Pinora binaries.
+pub fn evaluate_cli_contract(
+    version_output: StudioResult<String>,
+    help_output: StudioResult<String>,
+) -> (bool, bool, String, String) {
+    match (version_output, help_output) {
+        (Ok(version), Ok(help)) => {
+            let missing: Vec<&str> = REQUIRED_HELP_TOKENS
+                .iter()
+                .copied()
+                .filter(|token| !help.contains(token))
+                .collect();
+            if missing.is_empty() {
+                (
+                    true,
+                    false,
+                    version,
+                    "Help contract matches the supported adapter. Tool presence does not prove firmware or board readiness."
+                        .into(),
+                )
+            } else {
+                (
+                    false,
+                    true,
+                    version,
+                    format!(
+                        "Discovered CLI is incompatible (missing required help tokens: {}). Select a compatible Pinora CLI build in Settings.",
+                        missing.join(", ")
+                    ),
+                )
+            }
+        }
+        (Err(ver_err), Ok(help)) => {
+            let ver_text = ver_err.to_string();
+            let looks_legacy = ver_text.contains("Unknown command '--version'")
+                || ver_text.contains("esp help")
+                || help.contains("Available commands:");
+            if looks_legacy {
+                (
+                    false,
+                    true,
+                    "Legacy (pre-contract)".into(),
+                    "Discovered an outdated Pinora CLI binary that does not support `--version` or current Studio workflow commands (`check`, `test`, `dev`, `--template`, `--ref`). Select a compatible CLI executable in Settings; Studio will not rebuild or replace it."
+                        .into(),
+                )
+            } else {
+                (false, false, "Unknown".into(), ver_text)
+            }
+        }
+        (Err(e), Err(_)) | (Ok(_), Err(e)) => (false, false, "Unknown".into(), e.to_string()),
+    }
+}
+
 pub fn diagnose(settings: &Settings) -> Diagnostics {
     let mut result = Diagnostics {
         cli_path: String::new(),
+        cli_found: false,
+        cli_source: None,
         compatible: false,
+        outdated_cli: false,
         version: "Unknown".into(),
         detail: String::new(),
         tools: vec![],
@@ -167,36 +300,24 @@ pub fn diagnose(settings: &Settings) -> Diagnostics {
         });
     }
 
-    match cli_path(settings) {
+    match discover_cli(settings) {
         Err(e) => result.detail = e.to_string(),
-        Ok(path) => {
-            result.cli_path = display_path(&path);
-            let mut version = command(&path);
-            version.arg("--version");
-            let mut help = command(&path);
-            help.arg("help");
-            match (capture(version), capture(help)) {
-                (Ok(version), Ok(help)) => {
-                    result.version = version;
-                    result.compatible = [
-                        "--template",
-                        "--ref",
-                        "pinora check",
-                        "pinora test",
-                        "pinora dev",
-                        "listcomponents",
-                    ]
-                    .iter()
-                    .all(|token| help.contains(token));
-                    result.detail = if result.compatible {
-                        "Help contract matches the supported adapter. Tool presence does not prove firmware or board readiness."
-                    } else {
-                        "This executable's help does not match the required contract. Choose the current CLI build."
-                    }
-                    .into();
-                }
-                (Err(e), _) | (_, Err(e)) => result.detail = e.to_string(),
-            }
+        Ok(found) => {
+            result.cli_found = true;
+            result.cli_source = Some(found.source.into());
+            result.cli_path = display_path(&found.path);
+
+            let mut version_cmd = command(&found.path);
+            version_cmd.arg("--version");
+            let mut help_cmd = command(&found.path);
+            help_cmd.arg("help");
+
+            let (compatible, outdated_cli, version, detail) =
+                evaluate_cli_contract(capture(version_cmd), capture(help_cmd));
+            result.compatible = compatible;
+            result.outdated_cli = outdated_cli;
+            result.version = version;
+            result.detail = detail;
         }
     }
     result
@@ -243,6 +364,12 @@ pub fn build_open_command(canonical_path: &Path, editor: bool) -> StudioResult<C
 
 fn find_vscode_executable() -> Option<PathBuf> {
     let mut candidates = vec![];
+    if let Some(env_val) = std::env::var_os("PINORA_VSCODE_PATH") {
+        let path = PathBuf::from(env_val);
+        if is_executable_file(&path) {
+            return Some(path);
+        }
+    }
     #[cfg(windows)]
     {
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
@@ -264,7 +391,7 @@ fn find_vscode_executable() -> Option<PathBuf> {
     if let Some(p) = find_program("code") {
         candidates.push(p);
     }
-    candidates.into_iter().find(|p| p.is_file())
+    candidates.into_iter().find(|p| is_executable_file(p))
 }
 
 pub fn open_location(path: &Path, editor: bool) -> StudioResult<()> {
