@@ -3,7 +3,7 @@
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--studio-worker") {
-        std::process::exit(pinora_studio_lib::jobs::worker_main());
+        std::process::exit(pinora_studio_lib::services::jobs::worker_main());
     }
     pinora_studio_lib::run()
 }

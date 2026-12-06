@@ -1,4 +1,4 @@
-use crate::{discovery::display, models::*};
+use crate::{config::display_path, models::*};
 use std::{
     fs,
     io::Read,
@@ -16,6 +16,7 @@ pub fn command(executable: impl AsRef<std::ffi::OsStr>) -> Command {
     }
     cmd
 }
+
 pub fn find_program(name: &str) -> Option<PathBuf> {
     let path = Path::new(name);
     if path.is_absolute() {
@@ -29,6 +30,7 @@ pub fn find_program(name: &str) -> Option<PathBuf> {
         p.is_file().then_some(p)
     })
 }
+
 pub fn cli_path(settings: &Settings) -> Result<PathBuf, String> {
     if !settings.cli_path.trim().is_empty() {
         let path = PathBuf::from(&settings.cli_path);
@@ -44,11 +46,17 @@ pub fn cli_path(settings: &Settings) -> Result<PathBuf, String> {
         }
         return Ok(path);
     }
-    find_program("pinora").or_else(|| {
-        let reference = PathBuf::from("C:/Dev/Pinora/pinora_cli/target/debug/pinora.exe");
-        reference.is_file().then_some(reference)
-    }).ok_or("Pinora CLI was not found. Set an executable path in Settings; Studio will not install or rebuild it.".into())
+    find_program("pinora")
+        .or_else(|| {
+            let reference = PathBuf::from("C:/Dev/Pinora/pinora_cli/target/debug/pinora.exe");
+            reference.is_file().then_some(reference)
+        })
+        .ok_or_else(|| {
+            "Pinora CLI was not found. Set an executable path in Settings; Studio will not install or rebuild it."
+                .into()
+        })
 }
+
 fn capture(mut command: Command) -> Result<String, String> {
     let mut child = command
         .stdin(Stdio::null())
@@ -56,6 +64,7 @@ fn capture(mut command: Command) -> Result<String, String> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| e.to_string())?;
+
     fn read(mut stream: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
         std::thread::spawn(move || {
             let mut kept = Vec::new();
@@ -70,6 +79,7 @@ fn capture(mut command: Command) -> Result<String, String> {
             kept
         })
     }
+
     let out = read(child.stdout.take().ok_or("stdout unavailable")?);
     let err = read(child.stderr.take().ok_or("stderr unavailable")?);
     let start = Instant::now();
@@ -95,6 +105,7 @@ fn capture(mut command: Command) -> Result<String, String> {
     }
     Ok(stdout.trim().to_string())
 }
+
 pub fn diagnose(settings: &Settings) -> Diagnostics {
     let mut result = Diagnostics {
         cli_path: String::new(),
@@ -103,6 +114,7 @@ pub fn diagnose(settings: &Settings) -> Diagnostics {
         detail: String::new(),
         tools: vec![],
     };
+
     for (name, purpose) in [
         ("just", "Project workflow recipes"),
         (
@@ -118,14 +130,15 @@ pub fn diagnose(settings: &Settings) -> Diagnostics {
         let path = find_program(name);
         result.tools.push(ToolInfo {
             name: name.into(),
-            path: path.as_ref().map(|p| display(p)),
+            path: path.as_ref().map(|p| display_path(p)),
             detail: purpose.into(),
         });
     }
+
     match cli_path(settings) {
         Err(e) => result.detail = e,
         Ok(path) => {
-            result.cli_path = display(&path);
+            result.cli_path = display_path(&path);
             let mut version = command(&path);
             version.arg("--version");
             let mut help = command(&path);
@@ -143,7 +156,12 @@ pub fn diagnose(settings: &Settings) -> Diagnostics {
                     ]
                     .iter()
                     .all(|token| help.contains(token));
-                    result.detail = if result.compatible { "Help contract matches the supported adapter. Tool presence does not prove firmware or board readiness." } else { "This executable's help does not match the required contract. Choose the current CLI build." }.into();
+                    result.detail = if result.compatible {
+                        "Help contract matches the supported adapter. Tool presence does not prove firmware or board readiness."
+                    } else {
+                        "This executable's help does not match the required contract. Choose the current CLI build."
+                    }
+                    .into();
                 }
                 (Err(e), _) | (_, Err(e)) => result.detail = e,
             }
@@ -151,6 +169,7 @@ pub fn diagnose(settings: &Settings) -> Diagnostics {
     }
     result
 }
+
 pub fn open_location(path: &Path, editor: bool) -> Result<(), String> {
     let path = fs::canonicalize(path).map_err(|e| format!("Location unavailable: {e}"))?;
     if editor {

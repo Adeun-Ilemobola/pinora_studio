@@ -1,4 +1,13 @@
-use crate::{discovery::*, jobs::*, models::*, store::*};
+use crate::{
+    config::{display_path as display, validate_project_name as name_error},
+    models::*,
+    services::{
+        discovery::{inspect_project as inspect, load_workspace_at as load_at},
+        jobs::*,
+        registry::read_registry,
+    },
+    store::*,
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -316,8 +325,7 @@ fn runner(s: &Scratch) -> (Arc<Jobs>, Arc<Store>) {
         exe.is_file(),
         "Run cargo build --offline --target-dir ../test/build/native before process tests"
     );
-    let mut jobs = Jobs::default();
-    jobs.worker_path = Some(exe);
+    let jobs = Jobs::with_worker_path(exe);
     (Arc::new(jobs), Arc::new(s.store()))
 }
 #[cfg(windows)]
