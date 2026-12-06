@@ -1,4 +1,8 @@
-use crate::{config::display_path, models::*};
+use crate::{
+    config::display_path,
+    error::{StudioError, StudioResult},
+    models::*,
+};
 use std::{
     fs,
     io::Read,
@@ -31,18 +35,22 @@ pub fn find_program(name: &str) -> Option<PathBuf> {
     })
 }
 
-pub fn cli_path(settings: &Settings) -> Result<PathBuf, String> {
+pub fn cli_path(settings: &Settings) -> StudioResult<PathBuf> {
     if !settings.cli_path.trim().is_empty() {
         let path = PathBuf::from(&settings.cli_path);
         if !path.is_absolute() || !path.is_file() {
-            return Err("CLI path must point to an existing absolute executable path. Select pinora.exe in Settings.".into());
+            return Err(StudioError::invalid_path(
+                "CLI path must point to an existing absolute executable path. Select pinora.exe in Settings.",
+            ));
         }
         #[cfg(windows)]
         if path
             .extension()
             .is_none_or(|ext| !ext.eq_ignore_ascii_case("exe"))
         {
-            return Err("Choose a native .exe, not a shell script.".into());
+            return Err(StudioError::invalid_argument(
+                "Choose a native .exe, not a shell script.",
+            ));
         }
         return Ok(path);
     }
@@ -52,18 +60,21 @@ pub fn cli_path(settings: &Settings) -> Result<PathBuf, String> {
             reference.is_file().then_some(reference)
         })
         .ok_or_else(|| {
-            "Pinora CLI was not found. Set an executable path in Settings; Studio will not install or rebuild it."
-                .into()
+            StudioError::missing_executable(
+                "Pinora CLI was not found. Set an executable path in Settings; Studio will not install or rebuild it.",
+            )
         })
 }
 
-fn capture(mut command: Command) -> Result<String, String> {
+fn capture(mut command: Command) -> StudioResult<String> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| {
+            StudioError::process(format!("Cannot run diagnostic command: {e}")).with_detail(e)
+        })?;
 
     fn read(mut stream: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
         std::thread::spawn(move || {
@@ -80,28 +91,49 @@ fn capture(mut command: Command) -> Result<String, String> {
         })
     }
 
-    let out = read(child.stdout.take().ok_or("stdout unavailable")?);
-    let err = read(child.stderr.take().ok_or("stderr unavailable")?);
+    let out = read(
+        child
+            .stdout
+            .take()
+            .ok_or_else(|| StudioError::process("Diagnostic stdout unavailable"))?,
+    );
+    let err = read(
+        child
+            .stderr
+            .take()
+            .ok_or_else(|| StudioError::process("Diagnostic stderr unavailable"))?,
+    );
     let start = Instant::now();
     let status = loop {
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+        if let Some(status) = child.try_wait().map_err(|e| {
+            StudioError::process(format!("Cannot poll diagnostic command: {e}")).with_detail(e)
+        })? {
             break status;
         }
         if start.elapsed() > Duration::from_secs(5) {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(
-                "Diagnostic timed out after 5 seconds. Check the configured executable.".into(),
-            );
+            return Err(StudioError::process(
+                "Diagnostic timed out after 5 seconds. Check the configured executable.",
+            ));
         }
         std::thread::sleep(Duration::from_millis(25));
     };
-    let stdout =
-        String::from_utf8_lossy(&out.join().map_err(|_| "Diagnostic reader failed")?).to_string();
-    let stderr =
-        String::from_utf8_lossy(&err.join().map_err(|_| "Diagnostic reader failed")?).to_string();
+    let stdout = String::from_utf8_lossy(
+        &out.join()
+            .map_err(|_| StudioError::process("Diagnostic stdout reader failed"))?,
+    )
+    .to_string();
+    let stderr = String::from_utf8_lossy(
+        &err.join()
+            .map_err(|_| StudioError::process("Diagnostic stderr reader failed"))?,
+    )
+    .to_string();
     if !status.success() {
-        return Err(format!("Diagnostic exited {status}: {stderr}"));
+        return Err(StudioError::process(format!(
+            "Diagnostic exited {status}: {}",
+            stderr.trim()
+        )));
     }
     Ok(stdout.trim().to_string())
 }
@@ -136,7 +168,7 @@ pub fn diagnose(settings: &Settings) -> Diagnostics {
     }
 
     match cli_path(settings) {
-        Err(e) => result.detail = e,
+        Err(e) => result.detail = e.to_string(),
         Ok(path) => {
             result.cli_path = display_path(&path);
             let mut version = command(&path);
@@ -163,15 +195,17 @@ pub fn diagnose(settings: &Settings) -> Diagnostics {
                     }
                     .into();
                 }
-                (Err(e), _) | (_, Err(e)) => result.detail = e,
+                (Err(e), _) | (_, Err(e)) => result.detail = e.to_string(),
             }
         }
     }
     result
 }
 
-pub fn open_location(path: &Path, editor: bool) -> Result<(), String> {
-    let path = fs::canonicalize(path).map_err(|e| format!("Location unavailable: {e}"))?;
+pub fn open_location(path: &Path, editor: bool) -> StudioResult<()> {
+    let path = fs::canonicalize(path).map_err(|e| {
+        StudioError::invalid_path(format!("Location unavailable: {e}")).with_detail(e)
+    })?;
     if editor {
         let mut candidates = vec![];
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
@@ -186,7 +220,11 @@ pub fn open_location(path: &Path, editor: bool) -> Result<(), String> {
         let exe = candidates
             .into_iter()
             .find(|p| p.is_file())
-            .ok_or("VS Code native executable not found. Install VS Code or use Open folder.")?;
+            .ok_or_else(|| {
+                StudioError::missing_executable(
+                    "VS Code native executable not found. Install VS Code or use Open folder.",
+                )
+            })?;
         command(exe)
             .arg("--")
             .arg(path)
@@ -194,28 +232,27 @@ pub fn open_location(path: &Path, editor: bool) -> Result<(), String> {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| {
+                StudioError::process(format!("Cannot launch VS Code: {e}")).with_detail(e)
+            })?;
     } else {
         #[cfg(windows)]
         {
-            command("explorer.exe")
-                .arg(path)
-                .spawn()
-                .map_err(|e| e.to_string())?;
+            command("explorer.exe").arg(path).spawn().map_err(|e| {
+                StudioError::process(format!("Cannot open File Explorer: {e}")).with_detail(e)
+            })?;
         }
         #[cfg(target_os = "macos")]
         {
-            command("open")
-                .arg(path)
-                .spawn()
-                .map_err(|e| e.to_string())?;
+            command("open").arg(path).spawn().map_err(|e| {
+                StudioError::process(format!("Cannot open Finder: {e}")).with_detail(e)
+            })?;
         }
         #[cfg(all(not(windows), not(target_os = "macos")))]
         {
-            command("xdg-open")
-                .arg(path)
-                .spawn()
-                .map_err(|e| e.to_string())?;
+            command("xdg-open").arg(path).spawn().map_err(|e| {
+                StudioError::process(format!("Cannot open file manager: {e}")).with_detail(e)
+            })?;
         }
     }
     Ok(())

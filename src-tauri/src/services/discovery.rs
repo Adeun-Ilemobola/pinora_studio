@@ -1,5 +1,6 @@
 use crate::{
     config::{display_path, location_key, registry_path},
+    error::{StudioError, StudioResult},
     models::*,
     services::registry::{find_registry_root, read_registry},
     store::Store,
@@ -28,16 +29,22 @@ const KNOWN_SOURCE_FAMILIES: &[(&str, &str, Option<&str>)] = &[
 ];
 
 /// Reads and validates a project's local `.pinora/project_config.json`.
-pub fn read_project_config(root: &Path) -> Result<ProjectConfig, String> {
+pub fn read_project_config(root: &Path) -> StudioResult<ProjectConfig> {
     let path = root.join(".pinora/project_config.json");
-    let bytes = fs::read(&path).map_err(|e| format!("Cannot read {}: {e}", display_path(&path)))?;
-    let mut config: ProjectConfig = serde_json::from_slice(&bytes)
-        .map_err(|e| format!("Invalid metadata {}: {e}", display_path(&path)))?;
+    let bytes = fs::read(&path).map_err(|e| {
+        StudioError::discovery(format!("Cannot read {}: {e}", display_path(&path))).with_detail(e)
+    })?;
+    let mut config: ProjectConfig = serde_json::from_slice(&bytes).map_err(|e| {
+        StudioError::serialization(format!("Invalid metadata {}: {e}", display_path(&path)))
+            .with_detail(e)
+    })?;
     config.id = uuid::Uuid::parse_str(&config.id)
-        .map_err(|e| format!("Invalid project UUID: {e}"))?
+        .map_err(|e| StudioError::discovery(format!("Invalid project UUID: {e}")).with_detail(e))?
         .to_string();
     if config.firmware_path.is_empty() || config.ui_path.is_empty() {
-        return Err("Firmware and UI paths cannot be empty".into());
+        return Err(StudioError::discovery(
+            "Firmware and UI paths cannot be empty",
+        ));
     }
     Ok(config)
 }
@@ -123,7 +130,7 @@ fn inspect_directory_contents(root: &Path, project: &mut Project) {
         Ok(true) => match read_project_config(root) {
             Err(e) => {
                 project.status = "invalid".into();
-                project.diagnostic = e;
+                project.diagnostic = e.to_string();
             }
             Ok(config) => populate_pinora_project(root, &config, project),
         },
@@ -230,18 +237,18 @@ fn populate_pinora_project(root: &Path, config: &ProjectConfig, project: &mut Pr
 }
 
 /// Loads the complete Studio workspace using the effective CLI registry path.
-pub fn load_workspace(store: &Store) -> Result<Workspace, String> {
+pub fn load_workspace(store: &Store) -> StudioResult<Workspace> {
     load_workspace_at(store, registry_path()?)
 }
 
 /// Loads the complete Studio workspace against an explicit registry file path.
-pub fn load_workspace_at(store: &Store, registry: PathBuf) -> Result<Workspace, String> {
+pub fn load_workspace_at(store: &Store, registry: PathBuf) -> StudioResult<Workspace> {
     let data = store.read()?;
     let mut projects = vec![];
     let mut registry_error = None;
 
     match read_registry(&registry) {
-        Err(e) => registry_error = Some(e),
+        Err(e) => registry_error = Some(e.to_string()),
         Ok(records) => {
             for mut record in records {
                 let canonical_id = uuid::Uuid::parse_str(&record.id).map(|id| id.to_string());
@@ -270,7 +277,7 @@ pub fn load_workspace_at(store: &Store, registry: PathBuf) -> Result<Workspace, 
                         p
                     }
                     Err(error) => {
-                        let mut p = missing_project(&record, error);
+                        let mut p = missing_project(&record, error.to_string());
                         p.status = "inaccessible".into();
                         p
                     }

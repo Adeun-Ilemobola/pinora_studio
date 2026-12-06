@@ -1,93 +1,85 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { DiagnosticsSchema, OperationSchema, WorkspaceSchema, type JobRequest, type Metadata, type Settings } from "./workspace";
+import {
+  DiagnosticsSchema,
+  OperationSchema,
+  RuntimeCapabilitiesSchema,
+  WorkspaceSchema,
+  parseBridgeError,
+  type JobRequest,
+  type Metadata,
+  type Settings
+} from "./workspace";
+
 function desktop() {
-  if (!isTauri()) throw new Error("Studio needs its desktop connection. Start with bun run tauri dev to access local projects, native dialogs and workflows.");
+  if (!isTauri()) {
+    throw new Error(
+      "Studio needs its desktop connection. Start with bun run tauri dev to access local projects, native dialogs and workflows."
+    );
+  }
 }
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  desktop();
+  try {
+    return await invoke<T>(command, args);
+  } catch (err) {
+    throw parseBridgeError(err);
+  }
+}
+
 export const bridge = {
   async load() {
-    desktop();
-    return WorkspaceSchema.parse(await invoke("load_workspace"));
+    return WorkspaceSchema.parse(await call("load_workspace"));
   },
   async runs() {
-    desktop();
-    return OperationSchema.array().parse(await invoke("list_operations"));
+    return OperationSchema.array().parse(await call("list_operations"));
   },
   async diagnose() {
-    desktop();
-    return DiagnosticsSchema.parse(await invoke("tool_diagnostics"));
+    return DiagnosticsSchema.parse(await call("tool_diagnostics"));
+  },
+  async capabilities() {
+    return RuntimeCapabilitiesSchema.parse(await call("runtime_capabilities"));
   },
   async start(request: JobRequest) {
-    desktop();
-    return OperationSchema.parse(await invoke("start_operation", {
-      request
-    }));
+    return OperationSchema.parse(await call("start_operation", { request }));
   },
   async stop(id: string) {
-    desktop();
-    await invoke("stop_operation", {
-      id
-    });
+    await call("stop_operation", { id });
   },
   async settings(settings: Settings) {
-    desktop();
-    await invoke("save_settings", {
-      settings
-    });
+    await call("save_settings", { settings });
   },
   async metadata(key: string, metadata: Metadata) {
-    desktop();
-    await invoke("save_metadata", {
-      key,
-      metadata
-    });
+    await call("save_metadata", { key, metadata });
   },
   async import(root: string) {
-    desktop();
-    return await invoke<string>("import_project", {
-      root
-    });
+    return await call<string>("import_project", { root });
   },
   async forget(key: string) {
-    desktop();
-    await invoke("forget_catalog", {
-      key
-    });
+    await call("forget_catalog", { key });
   },
   async location(key: string, target = "root", editor = false) {
-    desktop();
-    await invoke("open_project_location", {
-      key,
-      target,
-      editor
-    });
+    await call("open_project_location", { key, target, editor });
   },
   async export(id: string) {
-    desktop();
-    return await invoke<string | null>("export_operation", {
-      id
-    });
+    return await call<string | null>("export_operation", { id });
   },
   async copy(text: string) {
-    if (isTauri()) await writeText(text);else await navigator.clipboard.writeText(text);
+    if (isTauri()) await writeText(text);
+    else await navigator.clipboard.writeText(text);
   },
   async directory() {
     desktop();
-    const result = await open({
-      directory: true,
-      multiple: false
-    });
+    const result = await open({ directory: true, multiple: false });
     return typeof result === "string" ? result : null;
   },
   async executable() {
     desktop();
     const result = await open({
       multiple: false,
-      filters: [{
-        name: "Executable",
-        extensions: ["exe"]
-      }]
+      filters: [{ name: "Executable", extensions: ["exe"] }]
     });
     return typeof result === "string" ? result : null;
   }

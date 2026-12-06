@@ -1,5 +1,6 @@
 use crate::{
     config::display_path,
+    error::{StudioError, StudioResult},
     models::{JobRequest, Operation},
     services::{discovery, jobs, tools},
     Backend,
@@ -11,32 +12,37 @@ pub async fn start_operation(
     app: tauri::AppHandle,
     state: tauri::State<'_, Backend>,
     request: JobRequest,
-) -> Result<Operation, String> {
+) -> StudioResult<Operation> {
     let store = Arc::clone(&state.store);
     let jobs = Arc::clone(&state.jobs);
     tauri::async_runtime::spawn_blocking(move || {
         if jobs.busy() {
-            return Err("Another operation owns the runner. Finish or stop it first.".into());
+            return Err(StudioError::busy(
+                "Another operation owns the runner. Finish or stop it first.",
+            ));
         }
         let workspace = discovery::load_workspace(&store)?;
         let diagnostics = tools::diagnose(&workspace.store.settings);
         if !diagnostics.compatible {
-            return Err(format!("CLI preflight failed: {}", diagnostics.detail));
+            return Err(StudioError::missing_executable(format!(
+                "CLI preflight failed: {}",
+                diagnostics.detail
+            )));
         }
         let worker = jobs::prepare(&request, &workspace.store.settings, &workspace)?;
         jobs.start(worker, request, Some(app), store)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| StudioError::internal("Operation task failed to join").with_detail(e))?
 }
 
 #[tauri::command]
-pub fn list_operations(state: tauri::State<'_, Backend>) -> Result<Vec<Operation>, String> {
+pub fn list_operations(state: tauri::State<'_, Backend>) -> StudioResult<Vec<Operation>> {
     state.jobs.list_with_history(&state.store)
 }
 
 #[tauri::command]
-pub fn stop_operation(state: tauri::State<'_, Backend>, id: String) -> Result<(), String> {
+pub fn stop_operation(state: tauri::State<'_, Backend>, id: String) -> StudioResult<()> {
     state.jobs.stop(&id)
 }
 
@@ -45,14 +51,14 @@ pub async fn export_operation(
     app: tauri::AppHandle,
     state: tauri::State<'_, Backend>,
     id: String,
-) -> Result<Option<String>, String> {
+) -> StudioResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
 
     let runs = state.jobs.list_with_history(&state.store)?;
     let op = runs
         .into_iter()
         .find(|r| r.id == id)
-        .ok_or("Operation not found")?;
+        .ok_or_else(|| StudioError::not_found("Operation not found"))?;
 
     tauri::async_runtime::spawn_blocking(move || {
         let choice = app
@@ -64,11 +70,15 @@ pub async fn export_operation(
         let Some(choice) = choice else {
             return Ok(None);
         };
-        let path = choice.into_path().map_err(|e| e.to_string())?;
+        let path = choice.into_path().map_err(|e| {
+            StudioError::invalid_path(format!("Invalid export destination: {e}")).with_detail(e)
+        })?;
         let text = jobs::format_operation_export(&op);
-        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(|e| {
+            StudioError::io(format!("Cannot write exported log: {e}")).with_detail(e)
+        })?;
         Ok(Some(display_path(&path)))
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| StudioError::internal("Export task failed to join").with_detail(e))?
 }

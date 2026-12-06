@@ -1,14 +1,17 @@
 use crate::{
     config::{display_path, location_key},
+    error::{StudioError, StudioResult},
     models::{CatalogEntry, ProjectMetadata, Settings},
     services::{discovery, jobs::Jobs},
     store::Store,
 };
 use std::{collections::BTreeSet, path::Path};
 
-pub fn save_settings(store: &Store, jobs: &Jobs, settings: Settings) -> Result<(), String> {
+pub fn save_settings(store: &Store, jobs: &Jobs, settings: Settings) -> StudioResult<()> {
     if jobs.busy() {
-        return Err("Wait for the active operation before changing tool settings".into());
+        return Err(StudioError::busy(
+            "Wait for the active operation before changing tool settings",
+        ));
     }
     store.update(|data| {
         data.settings = settings;
@@ -20,10 +23,12 @@ pub fn save_metadata(
     store: &Store,
     key: String,
     mut metadata: ProjectMetadata,
-) -> Result<(), String> {
+) -> StudioResult<()> {
     let workspace = discovery::load_workspace(store)?;
     if !workspace.projects.iter().any(|p| p.key == key) {
-        return Err("Project association changed; refresh before saving".into());
+        return Err(StudioError::not_found(
+            "Project association changed; refresh before saving",
+        ));
     }
     metadata.tags = metadata
         .tags
@@ -39,11 +44,12 @@ pub fn save_metadata(
     })
 }
 
-pub fn import_project(store: &Store, root: String) -> Result<String, String> {
-    let canonical =
-        std::fs::canonicalize(root).map_err(|e| format!("Cannot open this location: {e}"))?;
+pub fn import_project(store: &Store, root: String) -> StudioResult<String> {
+    let canonical = std::fs::canonicalize(&root).map_err(|e| {
+        StudioError::invalid_path(format!("Cannot open this location: {e}")).with_detail(e)
+    })?;
     if !canonical.is_dir() {
-        return Err("Select a directory".into());
+        return Err(StudioError::invalid_path("Select a directory"));
     }
     let root_text = display_path(&canonical);
     let root_key = location_key(&root_text);
@@ -70,15 +76,17 @@ pub fn import_project(store: &Store, root: String) -> Result<String, String> {
     Ok(project.key)
 }
 
-pub fn forget_catalog(store: &Store, key: String) -> Result<(), String> {
+pub fn forget_catalog(store: &Store, key: String) -> StudioResult<()> {
     let workspace = discovery::load_workspace(store)?;
     let project = workspace
         .projects
         .iter()
         .find(|p| p.key == key)
-        .ok_or("Project not found")?;
+        .ok_or_else(|| StudioError::not_found("Project not found"))?;
     if project.registered {
-        return Err("This is a CLI registry record. Studio cannot unregister it.".into());
+        return Err(StudioError::unsupported(
+            "This is a CLI registry record. Studio cannot unregister it.",
+        ));
     }
     let target_key = location_key(&project.root);
     store.update(|data| {
@@ -88,13 +96,13 @@ pub fn forget_catalog(store: &Store, key: String) -> Result<(), String> {
     })
 }
 
-pub fn resolve_project_location(store: &Store, key: &str, target: &str) -> Result<String, String> {
+pub fn resolve_project_location(store: &Store, key: &str, target: &str) -> StudioResult<String> {
     let workspace = discovery::load_workspace(store)?;
     let project = workspace
         .projects
         .iter()
         .find(|p| p.key == key)
-        .ok_or("Refresh the project catalog first")?;
+        .ok_or_else(|| StudioError::not_found("Refresh the project catalog first"))?;
 
     if target == "root" {
         return Ok(project.root.clone());
@@ -113,5 +121,7 @@ pub fn resolve_project_location(store: &Store, key: &str, target: &str) -> Resul
     {
         return Ok(source.firmware.clone());
     }
-    Err("This inspected project location is not available".into())
+    Err(StudioError::not_found(
+        "This inspected project location is not available",
+    ))
 }

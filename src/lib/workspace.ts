@@ -115,6 +115,39 @@ export const DiagnosticsSchema = z.object({
   }))
 });
 export type Diagnostics = z.infer<typeof DiagnosticsSchema>;
+export const ErrorPayloadSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  detail: z.string().nullish()
+});
+export type ErrorPayload = z.infer<typeof ErrorPayloadSchema>;
+export class StudioCommandError extends Error {
+  readonly code: string;
+  readonly detail?: string;
+  constructor(code: string, message: string, detail?: string | null) {
+    super(message);
+    this.name = "StudioCommandError";
+    this.code = code;
+    this.detail = detail ?? undefined;
+  }
+  override toString(): string {
+    return this.message;
+  }
+}
+export function parseBridgeError(err: unknown): StudioCommandError {
+  if (err instanceof StudioCommandError) return err;
+  const parsed = ErrorPayloadSchema.safeParse(err);
+  if (parsed.success) {
+    return new StudioCommandError(parsed.data.code, parsed.data.message, parsed.data.detail);
+  }
+  if (err instanceof Error) return new StudioCommandError("unknown", err.message);
+  return new StudioCommandError("unknown", String(err));
+}
+export const RuntimeCapabilitiesSchema = z.object({
+  supports_tree_stop: z.boolean(),
+  platform: z.string()
+});
+export type RuntimeCapabilities = z.infer<typeof RuntimeCapabilitiesSchema>;
 export type JobRequest = {
   action: string;
   project_key?: string;

@@ -1,3 +1,4 @@
+use crate::error::{StudioError, StudioResult};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -20,11 +21,13 @@ impl RuntimeCapabilities {
 
 /// Resolves the canonical CLI project registry (`esp_rust_projects.json`)
 /// using the exact same `PINORA_HOME` / home-dir precedence as `pinora_cli`.
-pub fn registry_path() -> Result<PathBuf, String> {
+pub fn registry_path() -> StudioResult<PathBuf> {
     let home = std::env::var_os("PINORA_HOME")
         .map(PathBuf::from)
         .or_else(dirs::home_dir)
-        .ok_or_else(|| "Cannot determine registry directory; set PINORA_HOME".to_string())?;
+        .ok_or_else(|| {
+            StudioError::config("Cannot determine registry directory; set PINORA_HOME")
+        })?;
     Ok(home.join("esp_rust_projects.json"))
 }
 

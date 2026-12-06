@@ -1,5 +1,6 @@
 use crate::{
     config::{display_path, validate_project_name},
+    error::{StudioError, StudioResult},
     models::*,
     services::{discovery, process_tree::ProcessTree, tools},
     store::Store,
@@ -26,23 +27,32 @@ const TREE_SETTLE_TIMEOUT: Duration = Duration::from_secs(10);
 struct RunnerLease(PathBuf);
 
 impl RunnerLease {
-    fn acquire(store: &Store) -> Result<Self, String> {
+    fn acquire(store: &Store) -> StudioResult<Self> {
         let path = store.path.with_extension("runner.lock");
-        std::fs::create_dir_all(path.parent().ok_or("Runner lock has no parent")?)
-            .map_err(|e| e.to_string())?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| StudioError::invalid_path("Runner lock has no parent directory"))?;
+        std::fs::create_dir_all(parent).map_err(|e| {
+            StudioError::io(format!("Cannot create runner lock directory: {e}")).with_detail(e)
+        })?;
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&path)
             .map_err(|e| {
-                format!(
+                StudioError::busy(format!(
                     "Cannot acquire Studio runner {}: {e}. Another Studio may own a job. Inspect retained locks and processes before recovery.",
                     path.display()
-                )
+                ))
+                .with_detail(e)
             })?;
         let guard = Self(path);
-        writeln!(file, "pid={}", std::process::id()).map_err(|e| e.to_string())?;
-        file.sync_all().map_err(|e| e.to_string())?;
+        writeln!(file, "pid={}", std::process::id()).map_err(|e| {
+            StudioError::io(format!("Cannot write runner lock: {e}")).with_detail(e)
+        })?;
+        file.sync_all().map_err(|e| {
+            StudioError::io(format!("Cannot flush runner lock: {e}")).with_detail(e)
+        })?;
         Ok(guard)
     }
 }
@@ -118,7 +128,7 @@ pub fn prepare(
     request: &JobRequest,
     settings: &Settings,
     workspace: &Workspace,
-) -> Result<WorkerRequest, String> {
+) -> StudioResult<WorkerRequest> {
     let executable = tools::cli_path(settings)?;
     let (args, cwd) = if request.action == "create" {
         prepare_create(request, workspace)?
@@ -135,32 +145,37 @@ pub fn prepare(
 fn prepare_create(
     request: &JobRequest,
     workspace: &Workspace,
-) -> Result<(Vec<String>, PathBuf), String> {
-    let name = request.name.as_deref().ok_or("Project name required")?;
+) -> StudioResult<(Vec<String>, PathBuf)> {
+    let name = request
+        .name
+        .as_deref()
+        .ok_or_else(|| StudioError::invalid_argument("Project name required"))?;
     if let Some(error) = validate_project_name(name) {
-        return Err(error.into());
+        return Err(StudioError::invalid_argument(error));
     }
     if workspace.registry_error.is_some() {
-        return Err(
-            "Repair the registry error before creating a project. Studio has not changed it."
-                .into(),
-        );
+        return Err(StudioError::registry(
+            "Repair the registry error before creating a project. Studio has not changed it.",
+        ));
     }
-    let parent = std::fs::canonicalize(
-        request
-            .parent
-            .as_deref()
-            .ok_or("Select an existing parent directory")?,
-    )
-    .map_err(|e| format!("Cannot resolve parent: {e}"))?;
+    let parent_arg = request
+        .parent
+        .as_deref()
+        .ok_or_else(|| StudioError::invalid_argument("Select an existing parent directory"))?;
+    let parent = std::fs::canonicalize(parent_arg).map_err(|e| {
+        StudioError::invalid_path(format!("Cannot resolve parent: {e}")).with_detail(e)
+    })?;
     if !parent.is_dir() {
-        return Err("Parent is not a directory".into());
+        return Err(StudioError::invalid_path("Parent is not a directory"));
     }
-    if parent.join(name).try_exists().map_err(|e| e.to_string())? {
-        return Err(
-            "Destination already exists. Open the existing folder to recover a partial creation or choose a new name."
-                .into(),
-        );
+    if parent
+        .join(name)
+        .try_exists()
+        .map_err(|e| StudioError::io(format!("Cannot inspect destination: {e}")).with_detail(e))?
+    {
+        return Err(StudioError::invalid_path(
+            "Destination already exists. Open the existing folder to recover a partial creation or choose a new name.",
+        ));
     }
 
     let mut args = vec![
@@ -173,19 +188,26 @@ fn prepare_create(
     let template = request.template.as_deref().filter(|s| !s.is_empty());
     let reference = request.reference.as_deref().filter(|s| !s.is_empty());
     if template.is_some() && reference.is_some() {
-        return Err("Local template and remote reference are mutually exclusive".into());
+        return Err(StudioError::invalid_argument(
+            "Local template and remote reference are mutually exclusive",
+        ));
     }
     if let Some(template) = template {
-        let source = std::fs::canonicalize(template)
-            .map_err(|e| format!("Local template unavailable: {e}"))?;
+        let source = std::fs::canonicalize(template).map_err(|e| {
+            StudioError::invalid_path(format!("Local template unavailable: {e}")).with_detail(e)
+        })?;
         if !source.is_dir() || parent.starts_with(&source) {
-            return Err("Choose a directory template and a destination outside its tree".into());
+            return Err(StudioError::invalid_path(
+                "Choose a directory template and a destination outside its tree",
+            ));
         }
         args.extend(["--template".into(), display_path(&source)]);
     }
     if let Some(reference) = reference {
         if reference.starts_with('-') || reference.len() > 200 {
-            return Err("Invalid branch/tag reference".into());
+            return Err(StudioError::invalid_argument(
+                "Invalid branch/tag reference",
+            ));
         }
         args.extend(["--ref".into(), reference.into()]);
     }
@@ -195,24 +217,31 @@ fn prepare_create(
 fn prepare_workflow(
     request: &JobRequest,
     workspace: &Workspace,
-) -> Result<(Vec<String>, PathBuf), String> {
+) -> StudioResult<(Vec<String>, PathBuf)> {
     if !["build", "check", "test", "dev"].contains(&request.action.as_str()) {
-        return Err("Unsupported Studio workflow".into());
+        return Err(StudioError::unsupported("Unsupported Studio workflow"));
     }
     let project = workspace
         .projects
         .iter()
         .find(|p| Some(&p.key) == request.project_key.as_ref())
-        .ok_or("Project association changed; refresh before running")?;
+        .ok_or_else(|| {
+            StudioError::not_found("Project association changed; refresh before running")
+        })?;
     if !project.workflows.contains(&request.action)
         || !["ready", "duplicate"].contains(&project.status.as_str())
     {
-        return Err(format!("Workflow unavailable: {}", project.diagnostic));
+        return Err(StudioError::unsupported(format!(
+            "Workflow unavailable: {}",
+            project.diagnostic
+        )));
     }
     // Re-read local identity at launch, independent of the displayed snapshot.
     let config = discovery::read_project_config(Path::new(&project.root))?;
     if config.id != project.id {
-        return Err("Project identity changed; refresh before running".into());
+        return Err(StudioError::discovery(
+            "Project identity changed; refresh before running",
+        ));
     }
     Ok((vec![request.action.clone()], PathBuf::from(&project.root)))
 }
@@ -231,17 +260,17 @@ impl Jobs {
         self.active.lock().map(|g| g.is_some()).unwrap_or(true)
     }
 
-    pub fn snapshot(&self) -> Result<Vec<Operation>, String> {
+    pub fn snapshot(&self) -> StudioResult<Vec<Operation>> {
         Ok(self
             .runs
             .lock()
-            .map_err(|e| e.to_string())?
+            .map_err(|e| StudioError::internal("Runs lock poisoned").with_detail(e))?
             .iter()
             .cloned()
             .collect())
     }
 
-    pub fn list_with_history(&self, store: &Store) -> Result<Vec<Operation>, String> {
+    pub fn list_with_history(&self, store: &Store) -> StudioResult<Vec<Operation>> {
         let mut runs = store.read()?.history;
         for current in self.snapshot()? {
             runs.retain(|r| r.id != current.id);
@@ -252,15 +281,21 @@ impl Jobs {
         Ok(runs)
     }
 
-    pub fn stop(&self, id: &str) -> Result<(), String> {
-        let active = self.active.lock().map_err(|e| e.to_string())?;
+    pub fn stop(&self, id: &str) -> StudioResult<()> {
+        let active = self
+            .active
+            .lock()
+            .map_err(|e| StudioError::internal("Active job lock poisoned").with_detail(e))?;
         if active.as_deref() != Some(id) {
-            return Err("This operation is no longer active".into());
+            return Err(StudioError::not_found("This operation is no longer active"));
         }
-        let tree = self.tree.lock().map_err(|e| e.to_string())?;
+        let tree = self
+            .tree
+            .lock()
+            .map_err(|e| StudioError::internal("Process tree lock poisoned").with_detail(e))?;
         let tree = tree
             .as_ref()
-            .ok_or("Process is still starting; retry in a moment")?;
+            .ok_or_else(|| StudioError::busy("Process is still starting; retry in a moment"))?;
         self.stopping.store(true, Ordering::SeqCst);
         if let Err(e) = tree.terminate() {
             self.stopping.store(false, Ordering::SeqCst);
@@ -289,13 +324,15 @@ impl Jobs {
         request: JobRequest,
         app: Option<tauri::AppHandle>,
         store: Arc<Store>,
-    ) -> Result<Operation, String> {
-        let mut active = self.active.lock().map_err(|e| e.to_string())?;
+    ) -> StudioResult<Operation> {
+        let mut active = self
+            .active
+            .lock()
+            .map_err(|e| StudioError::internal("Active job lock poisoned").with_detail(e))?;
         if active.is_some() {
-            return Err(
-                "Another operation owns the runner. Finish or stop it before starting another workflow."
-                    .into(),
-            );
+            return Err(StudioError::busy(
+                "Another operation owns the runner. Finish or stop it before starting another workflow.",
+            ));
         }
         let lease = RunnerLease::acquire(&store)?;
         let op = Operation {
@@ -327,7 +364,10 @@ impl Jobs {
         *active = Some(op.id.clone());
         self.stopping.store(false, Ordering::SeqCst);
         {
-            let mut runs = self.runs.lock().map_err(|e| e.to_string())?;
+            let mut runs = self
+                .runs
+                .lock()
+                .map_err(|e| StudioError::internal("Runs lock poisoned").with_detail(e))?;
             runs.push_front(op.clone());
             runs.truncate(LIVE_RUNS_LIMIT);
         }
@@ -378,10 +418,12 @@ impl Jobs {
         id: &str,
         request: WorkerRequest,
         app: Option<&tauri::AppHandle>,
-    ) -> Result<(Option<i32>, bool, bool), String> {
+    ) -> StudioResult<(Option<i32>, bool, bool)> {
         let exe = match &self.worker_path {
             Some(path) => path.clone(),
-            None => std::env::current_exe().map_err(|e| e.to_string())?,
+            None => std::env::current_exe().map_err(|e| {
+                StudioError::process(format!("Cannot locate Studio executable: {e}")).with_detail(e)
+            })?,
         };
         let mut child = tools::command(exe)
             .arg("--studio-worker")
@@ -389,22 +431,31 @@ impl Jobs {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("Cannot start process worker: {e}"))?;
+            .map_err(|e| {
+                StudioError::process(format!("Cannot start process worker: {e}")).with_detail(e)
+            })?;
 
         let tree = match ProcessTree::attach(&child) {
             Ok(tree) => Arc::new(tree),
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!(
+                return Err(StudioError::process(format!(
                     "Cannot supervise process tree; CLI was not started: {e}"
-                ));
+                ))
+                .with_detail(e));
             }
         };
 
-        let mut input = child.stdin.take().ok_or("Worker stdin unavailable")?;
+        let mut input = child
+            .stdin
+            .take()
+            .ok_or_else(|| StudioError::process("Worker stdin unavailable"))?;
         // Keep tree unavailable to cancellation until handshake has been sent.
-        let payload = serde_json::to_vec(&request).map_err(|e| e.to_string())?;
+        let payload = serde_json::to_vec(&request).map_err(|e| {
+            StudioError::serialization(format!("Cannot serialize worker request: {e}"))
+                .with_detail(e)
+        })?;
         if let Err(e) = input
             .write_all(&payload)
             .and_then(|_| input.write_all(b"\n"))
@@ -412,14 +463,26 @@ impl Jobs {
             let _ = tree.terminate();
             let _ = child.kill();
             let _ = child.wait();
-            return Err(format!("Cannot initialize worker: {e}"));
+            return Err(
+                StudioError::process(format!("Cannot initialize worker: {e}")).with_detail(e),
+            );
         }
         drop(input);
-        *self.tree.lock().map_err(|e| e.to_string())? = Some(Arc::clone(&tree));
+        *self
+            .tree
+            .lock()
+            .map_err(|e| StudioError::internal("Process tree lock poisoned").with_detail(e))? =
+            Some(Arc::clone(&tree));
 
         let (tx, rx) = mpsc::sync_channel(128);
-        let stdout = child.stdout.take().ok_or("Worker stdout unavailable")?;
-        let stderr = child.stderr.take().ok_or("Worker stderr unavailable")?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| StudioError::process("Worker stdout unavailable"))?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| StudioError::process("Worker stderr unavailable"))?;
         let out = reader(stdout, "stdout", tx.clone());
         let err = reader(stderr, "stderr", tx.clone());
         drop(tx);
@@ -474,13 +537,13 @@ impl Jobs {
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
             }
             if exit.is_none() {
-                if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+                if let Some(status) = child.try_wait().map_err(|e| {
+                    StudioError::process(format!("Cannot poll worker exit status: {e}"))
+                        .with_detail(e)
+                })? {
                     exit = Some(status);
                     #[cfg(windows)]
                     {
-                        // Job accounting can lag root termination briefly (including
-                        // console teardown). Allow it to settle before classifying
-                        // remaining members as orphaned descendants.
                         let settled = Instant::now();
                         while tree.active()? > 0 && settled.elapsed() < Duration::from_millis(300) {
                             std::thread::sleep(Duration::from_millis(10));
@@ -494,13 +557,13 @@ impl Jobs {
             }
         }
 
-        out.join().map_err(|_| "stdout reader failed")?;
-        err.join().map_err(|_| "stderr reader failed")?;
+        out.join()
+            .map_err(|_| StudioError::process("stdout reader thread panicked"))?;
+        err.join()
+            .map_err(|_| StudioError::process("stderr reader thread panicked"))?;
 
         #[cfg(windows)]
         {
-            // Wait for kernel Job Object accounting to reach zero active processes,
-            // with a generous safety cap so an external handle cannot deadlock teardown.
             let teardown_start = Instant::now();
             while tree.active()? > 0 && teardown_start.elapsed() < TREE_SETTLE_TIMEOUT {
                 std::thread::sleep(Duration::from_millis(10));
@@ -515,7 +578,7 @@ impl Jobs {
     }
 }
 
-fn apply_outcome(op: &mut Operation, outcome: Result<(Option<i32>, bool, bool), String>) {
+fn apply_outcome(op: &mut Operation, outcome: StudioResult<(Option<i32>, bool, bool)>) {
     match outcome {
         Ok((code, stopped, orphaned)) => {
             op.exit_code = code;
@@ -545,7 +608,7 @@ fn apply_outcome(op: &mut Operation, outcome: Result<(Option<i32>, bool, bool), 
         }
         Err(error) => {
             op.status = "failed".into();
-            op.message = error;
+            op.message = error.to_string();
         }
     }
 }
@@ -613,7 +676,7 @@ fn reader(
     })
 }
 
-fn persist(store: &Store, operation: &Operation) -> Result<(), String> {
+fn persist(store: &Store, operation: &Operation) -> StudioResult<()> {
     let mut summary = operation.clone();
     summary.logs.clear();
     store.update(|data| {
