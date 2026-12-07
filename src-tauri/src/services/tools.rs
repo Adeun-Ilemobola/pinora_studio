@@ -481,22 +481,48 @@ pub fn validate_github_url(url: &str) -> StudioResult<String> {
 
 pub fn open_external_url(url: &str) -> StudioResult<()> {
     let validated = validate_github_url(url)?;
+    launch_os_url(&validated)
+}
+
+/// Separate trust boundary for opening an HTTPS URL already verified against a specific
+/// generated project's local Git remote configuration. Never weakens `validate_github_url`.
+pub fn open_validated_https_url(url: &str) -> StudioResult<()> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://")
+        || trimmed.len() > 2048
+        || trimmed.contains('@')
+        || trimmed.contains('?')
+        || trimmed.contains('#')
+        || trimmed.chars().any(|c| {
+            c.is_control()
+                || c.is_whitespace()
+                || matches!(c, '"' | '\'' | '`' | '<' | '>' | '|' | '&' | ';' | '\\')
+        })
+    {
+        return Err(StudioError::invalid_argument(
+            "Only credential-free HTTPS URLs can be opened.",
+        ));
+    }
+    launch_os_url(trimmed)
+}
+
+fn launch_os_url(validated: &str) -> StudioResult<()> {
     #[cfg(windows)]
     let mut cmd = {
         let mut c = command("C:/Windows/explorer.exe");
-        c.arg(&validated);
+        c.arg(validated);
         c
     };
     #[cfg(target_os = "macos")]
     let mut cmd = {
         let mut c = command("open");
-        c.arg(&validated);
+        c.arg(validated);
         c
     };
     #[cfg(all(not(windows), not(target_os = "macos")))]
     let mut cmd = {
         let mut c = command("xdg-open");
-        c.arg(&validated);
+        c.arg(validated);
         c
     };
     cmd.spawn()

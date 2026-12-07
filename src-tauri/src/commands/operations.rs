@@ -15,6 +15,7 @@ pub async fn start_operation(
 ) -> StudioResult<Operation> {
     let store = Arc::clone(&state.store);
     let jobs = Arc::clone(&state.jobs);
+    let projects = Arc::clone(&state.projects);
     tauri::async_runtime::spawn_blocking(move || {
         if jobs.busy() {
             return Err(StudioError::busy(
@@ -29,7 +30,16 @@ pub async fn start_operation(
                 diagnostics.detail
             )));
         }
-        let worker = jobs::prepare(&request, &workspace.store.settings, &workspace)?;
+        let caps = projects
+            .probe_cache()
+            .probe(&workspace.store.settings, false);
+        let worker = jobs::prepare_with_capabilities(
+            &request,
+            &workspace.store.settings,
+            &workspace,
+            Some(&caps),
+        )?;
+        projects.invalidate();
         jobs.start(worker, request, Some(app), store)
     })
     .await

@@ -3,6 +3,7 @@ pub mod commands;
 pub mod config;
 pub mod error;
 pub mod models;
+pub mod project_models;
 pub mod repo_models;
 pub mod services;
 pub mod store;
@@ -10,7 +11,8 @@ pub mod template_models;
 
 use config::RuntimeCapabilities;
 use services::{
-    cli::CliManager, jobs::Jobs, repositories::RepositoryManager, template::TemplateManager,
+    cli::CliManager, jobs::Jobs, projects::ProjectManager, repositories::RepositoryManager,
+    template::TemplateManager,
 };
 use std::{path::PathBuf, sync::Arc};
 use store::Store;
@@ -22,6 +24,7 @@ pub struct Backend {
     pub repositories: Arc<RepositoryManager>,
     pub template: Arc<TemplateManager>,
     pub cli: Arc<CliManager>,
+    pub projects: Arc<ProjectManager>,
     pub capabilities: RuntimeCapabilities,
 }
 
@@ -45,6 +48,7 @@ pub fn run() {
                 repositories: Arc::new(RepositoryManager::default()),
                 template: Arc::new(TemplateManager::default()),
                 cli: Arc::new(CliManager::default()),
+                projects: Arc::new(ProjectManager::default()),
                 capabilities: RuntimeCapabilities::current(),
             });
             Ok(())
@@ -77,6 +81,11 @@ pub fn run() {
             commands::template::open_template_path,
             commands::cli::inspect_cli_workspace,
             commands::cli::open_cli_path,
+            commands::projects::inspect_project_detail,
+            commands::projects::get_project_creation_options,
+            commands::projects::preview_project_creation,
+            commands::projects::open_project_subpath,
+            commands::projects::open_project_remote_url,
         ])
         .build(tauri::generate_context!())
         .expect("Could not initialize Pinora Studio")

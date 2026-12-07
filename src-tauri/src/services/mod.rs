@@ -4,6 +4,7 @@ pub mod git;
 pub mod github;
 pub mod jobs;
 pub mod process_tree;
+pub mod projects;
 pub mod registry;
 pub mod repositories;
 pub mod template;

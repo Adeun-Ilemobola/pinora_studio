@@ -36,6 +36,7 @@ pub async fn save_settings(
         .await
         .map_err(|e| StudioError::internal("Settings save task failed to join").with_detail(e))??;
     state.cli.invalidate();
+    state.projects.invalidate();
     emit_workspace_changed(&app, WorkspaceChangeReason::SettingsSaved, None);
     Ok(())
 }
@@ -72,6 +73,7 @@ pub async fn import_project(
         .map_err(|e| {
             StudioError::internal("Import project task failed to join").with_detail(e)
         })??;
+    state.projects.invalidate();
     emit_workspace_changed(
         &app,
         WorkspaceChangeReason::CatalogUpdated,
@@ -93,6 +95,7 @@ pub async fn forget_catalog(
         .map_err(|e| {
             StudioError::internal("Forget catalog task failed to join").with_detail(e)
         })??;
+    state.projects.invalidate();
     emit_workspace_changed(
         &app,
         WorkspaceChangeReason::CatalogUpdated,

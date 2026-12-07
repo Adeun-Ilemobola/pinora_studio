@@ -284,6 +284,11 @@ fn unreadable_config(
 }
 
 /// Strips any accidentally embedded credentials (`user:pass@`) or query tokens from Git URLs.
+pub fn redact_url_credentials(url: &str) -> String {
+    sanitize_url(url)
+}
+
+/// Strips any accidentally embedded credentials (`user:pass@`) or query tokens from Git URLs.
 fn sanitize_url(url: &str) -> String {
     let without_query = url.split('?').next().unwrap_or(url);
     if let Some((scheme, rest)) = without_query.split_once("://") {

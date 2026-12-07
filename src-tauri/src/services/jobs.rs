@@ -1,8 +1,12 @@
 use crate::{
-    config::{display_path, validate_project_name},
+    config::display_path,
     error::{StudioError, StudioResult},
     models::*,
-    services::{discovery, process_tree::ProcessTree, tools},
+    project_models::ProbedCliCapabilities,
+    services::{
+        discovery, process_tree::ProcessTree, projects::operations::build_validated_create_args,
+        tools,
+    },
     store::Store,
 };
 use serde::{Deserialize, Serialize};
@@ -129,11 +133,20 @@ pub fn prepare(
     settings: &Settings,
     workspace: &Workspace,
 ) -> StudioResult<WorkerRequest> {
+    prepare_with_capabilities(request, settings, workspace, None)
+}
+
+pub fn prepare_with_capabilities(
+    request: &JobRequest,
+    settings: &Settings,
+    workspace: &Workspace,
+    caps: Option<&ProbedCliCapabilities>,
+) -> StudioResult<WorkerRequest> {
     let executable = tools::cli_path(settings)?;
     let (args, cwd) = if request.action == "create" {
-        prepare_create(request, workspace)?
+        build_validated_create_args(request, workspace, settings, caps)?
     } else {
-        prepare_workflow(request, workspace)?
+        prepare_workflow(request, workspace, caps)?
     };
     Ok(WorkerRequest {
         executable,
@@ -142,83 +155,14 @@ pub fn prepare(
     })
 }
 
-fn prepare_create(
-    request: &JobRequest,
-    workspace: &Workspace,
-) -> StudioResult<(Vec<String>, PathBuf)> {
-    let name = request
-        .name
-        .as_deref()
-        .ok_or_else(|| StudioError::invalid_argument("Project name required"))?;
-    if let Some(error) = validate_project_name(name) {
-        return Err(StudioError::invalid_argument(error));
-    }
-    if workspace.registry_error.is_some() {
-        return Err(StudioError::registry(
-            "Repair the registry error before creating a project. Studio has not changed it.",
-        ));
-    }
-    let parent_arg = request
-        .parent
-        .as_deref()
-        .ok_or_else(|| StudioError::invalid_argument("Select an existing parent directory"))?;
-    let parent = std::fs::canonicalize(parent_arg).map_err(|e| {
-        StudioError::invalid_path(format!("Cannot resolve parent: {e}")).with_detail(e)
-    })?;
-    if !parent.is_dir() {
-        return Err(StudioError::invalid_path("Parent is not a directory"));
-    }
-    if parent
-        .join(name)
-        .try_exists()
-        .map_err(|e| StudioError::io(format!("Cannot inspect destination: {e}")).with_detail(e))?
-    {
-        return Err(StudioError::invalid_path(
-            "Destination already exists. Open the existing folder to recover a partial creation or choose a new name.",
-        ));
-    }
-
-    let mut args = vec![
-        "create".into(),
-        name.into(),
-        "--path".into(),
-        display_path(&parent),
-    ];
-
-    let template = request.template.as_deref().filter(|s| !s.is_empty());
-    let reference = request.reference.as_deref().filter(|s| !s.is_empty());
-    if template.is_some() && reference.is_some() {
-        return Err(StudioError::invalid_argument(
-            "Local template and remote reference are mutually exclusive",
-        ));
-    }
-    if let Some(template) = template {
-        let source = std::fs::canonicalize(template).map_err(|e| {
-            StudioError::invalid_path(format!("Local template unavailable: {e}")).with_detail(e)
-        })?;
-        if !source.is_dir() || parent.starts_with(&source) {
-            return Err(StudioError::invalid_path(
-                "Choose a directory template and a destination outside its tree",
-            ));
-        }
-        args.extend(["--template".into(), display_path(&source)]);
-    }
-    if let Some(reference) = reference {
-        if reference.starts_with('-') || reference.len() > 200 {
-            return Err(StudioError::invalid_argument(
-                "Invalid branch/tag reference",
-            ));
-        }
-        args.extend(["--ref".into(), reference.into()]);
-    }
-    Ok((args, parent))
-}
-
 fn prepare_workflow(
     request: &JobRequest,
     workspace: &Workspace,
+    caps: Option<&ProbedCliCapabilities>,
 ) -> StudioResult<(Vec<String>, PathBuf)> {
-    if !["build", "check", "test", "dev"].contains(&request.action.as_str()) {
+    let is_workflow = ["build", "check", "test", "dev"].contains(&request.action.as_str());
+    let is_inspect = ["info", "status", "doctor"].contains(&request.action.as_str());
+    if !is_workflow && !is_inspect {
         return Err(StudioError::unsupported("Unsupported Studio workflow"));
     }
     let project = workspace
@@ -228,22 +172,97 @@ fn prepare_workflow(
         .ok_or_else(|| {
             StudioError::not_found("Project association changed; refresh before running")
         })?;
-    if !project.workflows.contains(&request.action)
-        || !["ready", "duplicate"].contains(&project.status.as_str())
+
+    if is_inspect {
+        if let Some(c) = caps {
+            if !c.supports_inspect_commands {
+                return Err(StudioError::unsupported(format!(
+                    "Installed Pinora CLI does not support `{}` inspection.",
+                    request.action
+                )));
+            }
+        }
+        if project.kind != "pinora" {
+            return Err(StudioError::unsupported(
+                "CLI inspection commands require a valid Pinora project.",
+            ));
+        }
+        let config = discovery::read_project_config(Path::new(&project.root))?;
+        if config.id != project.id {
+            return Err(StudioError::discovery(
+                "Project identity changed; refresh before running",
+            ));
+        }
+        return Ok((vec![request.action.clone()], PathBuf::from(&project.root)));
+    }
+
+    let target = request
+        .target
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if let Some(t) = target {
+        if !["firmware", "ui", "protocol", "all"].contains(&t) {
+            return Err(StudioError::invalid_argument(format!(
+                "Unsupported workflow target '{t}'"
+            )));
+        }
+        if request.action == "dev" && t != "ui" {
+            return Err(StudioError::unsupported(
+                "`pinora dev` only supports the `ui` component target.",
+            ));
+        }
+        if let Some(c) = caps {
+            if !c.supports_component_targets {
+                return Err(StudioError::unsupported(
+                    "Installed Pinora CLI does not support component-targeted workflow flags (`--firmware`, `--ui`, `--protocol`, `--all`).",
+                ));
+            }
+        }
+    }
+
+    let is_v2 = project.schema_version == Some(2)
+        || project.workflow_engine.as_deref() == Some("providers-v1");
+    if is_v2 {
+        if let Some(c) = caps {
+            if !c.supports_component_targets {
+                return Err(StudioError::unsupported(
+                    "Schema-v2 providers-v1 workflows require a modern Pinora CLI (0.2.0+).",
+                ));
+            }
+        }
+    }
+
+    if target.is_none()
+        && (!project.workflows.contains(&request.action)
+            || !["ready", "duplicate"].contains(&project.status.as_str()))
     {
         return Err(StudioError::unsupported(format!(
             "Workflow unavailable: {}",
             project.diagnostic
         )));
     }
-    // Re-read local identity at launch, independent of the displayed snapshot.
+    if target.is_some() && !["ready", "duplicate"].contains(&project.status.as_str()) {
+        return Err(StudioError::unsupported(format!(
+            "Workflow unavailable: {}",
+            project.diagnostic
+        )));
+    }
+
+    // Re-read local identity at launch, independent of the displayed snapshot (supports v1 & v2).
     let config = discovery::read_project_config(Path::new(&project.root))?;
     if config.id != project.id {
         return Err(StudioError::discovery(
             "Project identity changed; refresh before running",
         ));
     }
-    Ok((vec![request.action.clone()], PathBuf::from(&project.root)))
+
+    let mut args = vec![request.action.clone()];
+    if let Some(t) = target {
+        args.push(format!("--{t}"));
+    }
+    Ok((args, PathBuf::from(&project.root)))
 }
 
 impl Jobs {
