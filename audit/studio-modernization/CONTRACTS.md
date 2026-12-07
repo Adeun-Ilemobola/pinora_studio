@@ -1,6 +1,6 @@
 # Pinora Studio — Verified Contracts & Metadata Schemas
 
-Last verified: 2026-12-06 (Phase 07 CLI Contract Revalidation — `pinora_cli` `main` @ `996b9ec` + 7 uncommitted files)  
+Last verified: 2026-12-06 (Phase 08 Project & Provider Contract Revalidation — `pinora_cli` `main` @ `d3d54c7`)  
 Verified directly against `pinora_studio` (`feature/studio-modernization`), `pinora_cli/src/*`, and `Pinora_Templat/*`.
 
 ## 1. Project Identification & Registry Contracts (CLI-Owned, Studio Read-Only)
@@ -28,30 +28,41 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
 
 ### 1.2 Project-Level CLI Config (`.pinora/project_config.json`)
 - **Source of truth:** `pinora_cli/src/project_config.rs` (v1 legacy flat), `pinora_cli/src/projects.rs` (v2 component manifest), `src-tauri/src/services/discovery.rs`
-- **Schema v1 / legacy flat:** `{ id, project_name, firmware_path, ui_path, build_command, flash_command, install_components }`.
-- **Schema v2 (revalidated Phase 07 at `pinora_cli` `996b9ec`):** `{ schema_version: 2, project_type: "pinora", id, project_name, project_version, description, components: { firmware|protocol|ui: { provider, path, external } }, capabilities, modules, workflows }`. `pinora_cli` reads both v1 (via `from_legacy`) and v2; Studio's existing project workspace (`discovery.rs`) currently parses v1 flat fields and flags v2 adoption for Phase 08.
-- **Validation:** `id` must parse as a valid UUID; internal component paths must stay inside the project root.
+- **Schema v1 / legacy flat:** `{ id, project_name, firmware_path, ui_path, build_command, flash_command, install_components }` (`schema_version` omitted or `1`).
+- **Schema v2 (revalidated Phase 08 at `pinora_cli` `d3d54c7`):** `{ schema_version: 2, project_type: "pinora", id, project_name, project_version, description, components: { firmware|protocol|ui: { provider, path, external, ...extra } }, capabilities, modules, workflows, ...extra (profile, workflow_engine, created_unix_seconds, source_provenance, workflow_defaults, provider_contract) }`.
+- **Validation:** `id` must parse as a valid UUID; `project_type == "pinora"` for v2; internal component paths must stay inside the project root (`Component::Normal` only); external component paths must be absolute. Unknown fields are preserved; unsupported `schema_version` values (> 2 or 0) are diagnosed cleanly without mutation.
 
-### 1.2b Versioned CLI Project Index (`projects.json`) & Global Config (`config.json`) — Revalidated Phase 07
-- **Versioned project index (`pinora_cli/src/projects.rs`):** `${PINORA_HOME:-$HOME/.pinora}/projects.json` (`schema_version = 1`, `{ schema_version: 1, projects: [{ id, root }], unresolved_legacy: [...] }`), coexisting with legacy `${PINORA_HOME:-$HOME}/esp_rust_projects.json`.
-- **Versioned global CLI settings (`pinora_cli/src/config.rs`):** `${PINORA_HOME:-$HOME/.pinora}/config.json` (`schema_version = 1`, `{ schema_version: 1, active_profile, profiles, sources, modules: { locations }, defaults: { project_parent, firmware_toolchain, firmware_profile }, output }`). When absent, built-in defaults select profile `default` → source `classic_template` (`https://github.com/Adeun-Ilemobola/Pinora_Templat.git`, `ref: "main"`, `provider: "legacy_template"`).
-- **Composable template providers (`pinora_cli/src/providers.rs`):**
-  - `esp_idf_rust` → `Firmware` (`Cargo.toml`, `src/main.rs`, `.cargo/config.toml`)
-  - `rust` → `protocol` (`Cargo.toml`, `src/lib.rs`)
-  - `gpui` → `UI_GPUI` (`Cargo.toml` w/ `gpui-kit`, `Cargo.lock`, `src/main.rs`, `src/lib.rs`)
-  - `tauri` → `UI` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`)
-  - `legacy_template` → monolithic classic scaffold (`pinora_cli/src/scaffold.rs`, requires `UI/` and `justfile`)
-- **CLI command surface & output contract (`pinora_cli/src/{cli,output,runtime,main}.rs`):**
-  - `clap 4.6.1` with 19 subcommands (`module`, `project`, `init`, `info`, `status`, `doctor`, `config`, `source`, `profile`, `create`, `build`, `check`, `dev`, `test`, `run`, `flash`, `monitor`, `add`, `listcomponents`) and global flags (`--json`, `--project`, `--quiet`, `--verbose`, `--no-color`, `--non-interactive`).
-  - Default mode preserves legacy NDJSON progress lines (`src/progress.rs`); `--json` emits a bounded (8 MiB) `schema_version = 1` envelope `{ schema_version: 1, ok, records, dropped_records, error }`; exit codes use standard `ExitCode::SUCCESS` (0) / `ExitCode::FAILURE` (1).
+### 1.2b Versioned CLI Project Index (`projects.json`), Global Config (`config.json`) & Composable Create/Workflow Contract — Revalidated Phase 08 (`d3d54c7`)
+- **Registry precedence (`pinora_cli/src/projects.rs`, `commands/create.rs:323-338`):**
+  - **Authoritative modern index:** `${PINORA_HOME:-$HOME/.pinora}/projects.json` (`schema_version = 1`, `{ schema_version: 1, projects: [{ id, root }], unresolved_legacy: [...] }`). Unique UUIDs; absolute `root` paths.
+  - **Legacy compatibility projection:** `${PINORA_HOME:-$HOME}/esp_rust_projects.json` (array of flat `ProjectConfig` records). Updated by modern CLI only as a compatibility projection for combined projects that include both `firmware` and `ui`.
+  - **Studio rule:** Inspect both strictly read-only, preserve registry provenance (`modern`, `legacy`, `both`, or Studio catalog), distinguish copied projects by `(id, normalized_location_key)`, and report conflicts when modern and legacy records disagree for the same UUID.
+- **Versioned global CLI settings (`pinora_cli/src/config.rs`):** `${PINORA_HOME:-$HOME/.pinora}/config.json` (`schema_version = 1`, `{ schema_version: 1, active_profile, profiles, sources, modules: { locations }, defaults: { project_parent, firmware_toolchain, firmware_profile, desktop_profile }, output }`). Built-in default selects profile `default` → source `classic_template` (`https://github.com/Adeun-Ilemobola/Pinora_Templat.git`, `ref: "main"`, `provider: "legacy_template"`).
+- **Composable template & component providers (`pinora_cli/src/providers.rs`, `commands/create.rs:155-182`):**
+  - **Component providers (slot → provider → path):**
+    - `firmware`: `esp_idf_rust` → `Firmware` (`Cargo.toml`, `src/main.rs`, `.cargo/config.toml`)
+    - `protocol`: `rust` → `protocol` (`Cargo.toml`, `src/lib.rs`)
+    - `ui`: `gpui` → `UI_GPUI` (`Cargo.toml` w/ `gpui-kit`, `Cargo.lock`, `src/main.rs`, `src/lib.rs`) **OR** `tauri` → `UI` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`)
+  - **Complete template providers:** `legacy_template` (monolithic `Firmware/` + `UI/` + optional `protocol/`) and `gpui_template` (base scaffold with `ui` replaced by `UI_GPUI/` via `gpui`).
+  - **Verified combination rules:**
+    - Only **one** `ui` provider can be active per created project (`gpui` and `tauri` are mutually exclusive in `components.ui`).
+    - Any component whose `Cargo.toml` (or `src-tauri/Cargo.toml`) declares `pinora-protocol = { path = ... }` requires the `protocol` component to be present and resolve to the matching path.
+- **`pinora create` exact CLI syntax (`pinora_cli/src/cli.rs:34-53`, `commands/create.rs`):**
+  - `pinora create <name> --path <parent_dir> [--profile <profile_name>] [--firmware <source_id>] [--ui <source_id>] [--protocol <source_id>] [--template <local_dir> | --ref <git_ref>] [--dev]`
+  - `--firmware`, `--ui`, and `--protocol` take **named source identifiers** from `config.json` `sources` (not raw provider names or paths).
+  - `--template` and `--ref` are mutually exclusive (`conflicts_with = "reference"`).
+  - `pinora create` does **not** expose a `--dry-run` flag; any Studio preview is an expected plan derived from CLI rules and `config.json`.
+- **Workflow & inspection commands (`pinora_cli/src/cli.rs:69-173`, `commands/build.rs`, `providers.rs:144-233`):**
+  - `build | check | test | dev` accept optional target flags `--firmware`, `--ui`, `--protocol`, or `--all` (mutually exclusive with individual targets).
+  - `providers-v1` projects: `dev` only supports `ui`; `esp_idf_rust` firmware `test` requires `tests/firmware-host/Cargo.toml`.
+  - Read-only inspection commands (modern CLI): `info`, `status`, `doctor` (accept global `--project <path-or-UUID>` or project `cwd`).
+  - Hardware-writing commands: `run [--port]`, `flash [--port]`, `monitor --port <port>` (remain explicitly controlled, never executed during automated verification).
+  - Default mode preserves legacy NDJSON progress lines (`src/progress.rs`); `--json` emits a bounded (8 MiB) `schema_version = 1` envelope `{ schema_version: 1, ok, records, dropped_records, error }`.
 
 ### 1.3 Project-Level Template Provenance (`.pinora/template.json`)
-- **Source of truth:** `pinora_cli/src/commands/create.rs:106-111`
-- **Fields:**
-  - `source`: Local template path or remote GitHub URL (`https://github.com/Adeun-Ilemobola/Pinora_Templat.git`).
-  - `revision`: Git commit SHA string (remote checkout) or `null` (local template copy).
-  - `cli_version`: Generator CLI `CARGO_PKG_VERSION`.
-  - `files`: Number of template files scaffolded.
+- **Source of truth:** `pinora_cli/src/commands/create.rs:281-286` (v2) and legacy `create.rs`
+- **Legacy shape:** `{ source, revision, cli_version, files }`.
+- **Modern v2 shape (`d3d54c7`):** `{ schema_version: 1, sources: { template?, firmware?, ui?, protocol? }, cli_version }`.
 
 ### 1.4 Project-Level Manifest (`pinora.toml`)
 - **Source of truth:** `Pinora_Templat/pinora.toml` and `pinora_cli/src/scaffold.rs:245-255`
