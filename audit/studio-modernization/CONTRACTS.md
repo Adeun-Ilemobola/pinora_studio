@@ -1,6 +1,6 @@
 # Pinora Studio — Verified Contracts & Metadata Schemas
 
-Last verified: 2026-12-06 (Phase 06 Complete)  
+Last verified: 2026-12-06 (Phase 07 CLI Contract Revalidation — `pinora_cli` `main` @ `996b9ec` + 7 uncommitted files)  
 Verified directly against `pinora_studio` (`feature/studio-modernization`), `pinora_cli/src/*`, and `Pinora_Templat/*`.
 
 ## 1. Project Identification & Registry Contracts (CLI-Owned, Studio Read-Only)
@@ -27,9 +27,23 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
 - **Verified implementation behavior (`pinora_cli/src/commands/create.rs:91-103, 137-141`):** Inside each generated project, `.pinora/project_config.json` stores **relative** paths (`"Firmware"`, `"UI"`) so the project directory is relocatable. When registering the project into `esp_rust_projects.json`, the CLI clones the config and writes **operational absolute paths** (`root.join("Firmware")`, `root.join("UI")`). Studio's `discovery::registry_root` uses those absolute paths as ancestor-walk hints to locate and verify `.pinora/project_config.json`.
 
 ### 1.2 Project-Level CLI Config (`.pinora/project_config.json`)
-- **Source of truth:** `pinora_cli/src/project_config.rs:8`, `src-tauri/src/discovery.rs:36-48`
-- **Purpose:** Canonical per-project identity file (UUID, name, firmware/UI relative paths, declared component names).
-- **Validation:** `id` must parse as a valid UUID; `firmware_path` and `ui_path` must be non-empty.
+- **Source of truth:** `pinora_cli/src/project_config.rs` (v1 legacy flat), `pinora_cli/src/projects.rs` (v2 component manifest), `src-tauri/src/services/discovery.rs`
+- **Schema v1 / legacy flat:** `{ id, project_name, firmware_path, ui_path, build_command, flash_command, install_components }`.
+- **Schema v2 (revalidated Phase 07 at `pinora_cli` `996b9ec`):** `{ schema_version: 2, project_type: "pinora", id, project_name, project_version, description, components: { firmware|protocol|ui: { provider, path, external } }, capabilities, modules, workflows }`. `pinora_cli` reads both v1 (via `from_legacy`) and v2; Studio's existing project workspace (`discovery.rs`) currently parses v1 flat fields and flags v2 adoption for Phase 08.
+- **Validation:** `id` must parse as a valid UUID; internal component paths must stay inside the project root.
+
+### 1.2b Versioned CLI Project Index (`projects.json`) & Global Config (`config.json`) — Revalidated Phase 07
+- **Versioned project index (`pinora_cli/src/projects.rs`):** `${PINORA_HOME:-$HOME/.pinora}/projects.json` (`schema_version = 1`, `{ schema_version: 1, projects: [{ id, root }], unresolved_legacy: [...] }`), coexisting with legacy `${PINORA_HOME:-$HOME}/esp_rust_projects.json`.
+- **Versioned global CLI settings (`pinora_cli/src/config.rs`):** `${PINORA_HOME:-$HOME/.pinora}/config.json` (`schema_version = 1`, `{ schema_version: 1, active_profile, profiles, sources, modules: { locations }, defaults: { project_parent, firmware_toolchain, firmware_profile }, output }`). When absent, built-in defaults select profile `default` → source `classic_template` (`https://github.com/Adeun-Ilemobola/Pinora_Templat.git`, `ref: "main"`, `provider: "legacy_template"`).
+- **Composable template providers (`pinora_cli/src/providers.rs`):**
+  - `esp_idf_rust` → `Firmware` (`Cargo.toml`, `src/main.rs`, `.cargo/config.toml`)
+  - `rust` → `protocol` (`Cargo.toml`, `src/lib.rs`)
+  - `gpui` → `UI_GPUI` (`Cargo.toml` w/ `gpui-kit`, `Cargo.lock`, `src/main.rs`, `src/lib.rs`)
+  - `tauri` → `UI` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`)
+  - `legacy_template` → monolithic classic scaffold (`pinora_cli/src/scaffold.rs`, requires `UI/` and `justfile`)
+- **CLI command surface & output contract (`pinora_cli/src/{cli,output,runtime,main}.rs`):**
+  - `clap 4.6.1` with 19 subcommands (`module`, `project`, `init`, `info`, `status`, `doctor`, `config`, `source`, `profile`, `create`, `build`, `check`, `dev`, `test`, `run`, `flash`, `monitor`, `add`, `listcomponents`) and global flags (`--json`, `--project`, `--quiet`, `--verbose`, `--no-color`, `--non-interactive`).
+  - Default mode preserves legacy NDJSON progress lines (`src/progress.rs`); `--json` emits a bounded (8 MiB) `schema_version = 1` envelope `{ schema_version: 1, ok, records, dropped_records, error }`; exit codes use standard `ExitCode::SUCCESS` (0) / `ExitCode::FAILURE` (1).
 
 ### 1.3 Project-Level Template Provenance (`.pinora/template.json`)
 - **Source of truth:** `pinora_cli/src/commands/create.rs:106-111`
