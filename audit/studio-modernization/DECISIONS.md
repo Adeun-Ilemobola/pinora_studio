@@ -1,6 +1,6 @@
 # Pinora Studio Modernization — Architecture Decisions
 
-Last updated: 2026-12-06 (Phase 07 Complete)  
+Last updated: 2026-12-06 (Phase 08 Complete)  
 Active branch: `feature/studio-modernization` (baseline `94631d5991f55f411e51d29b274c9e94d03ae3f0` preserved)
 
 ## Retained Decisions from Historical Audit (`audit/documentation/DECISIONS.md`)
@@ -136,3 +136,12 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
   1. Reuse Phase 05 `RepositoryManager` and Phase 06 `TemplateManager` (both strictly offline by default — `0` GitHub calls) plus `services/tools::discover_cli` and `services/template/manifests::safe_resolve_within` with **zero new Rust crates and zero new npm dependencies**.
   2. Update `tools::evaluate_cli_contract` to accept both legacy hand-written help and `clap 4.6.1` top-level `help` formats while continuing to flag pre-contract legacy binaries honestly and never falling back to a hardcoded `pinora_cli/target/debug/pinora.exe` path (`D-0003`).
   3. Inspect both legacy `esp_rust_projects.json` and versioned `projects.json` + `config.json` strictly read-only (`D-0004`), redacting any embedded URL credentials in `config.json`, and defer full schema v2 project workspace execution/adoption to Phase 08.
+
+### M-0021 — Unified Legacy + Composable Project Management with Preserved Identity & Separate Remote Trust Boundary
+- **Date:** 2026-12-06 (Phase 08)
+- **Context:** Pinora projects now span legacy schema v1 flat configs (`esp_rust_projects.json` + `justfile` + Tauri `UI/`) and modern schema v2 composable manifests (`projects.json` + `providers-v1` + `UI_GPUI/` or `UI/`), while generated projects may use non-Pinora Git remotes and host `PATH` CLIs may predate composable flags.
+- **Decision:**
+  1. Preserve `Project.key = "{id}|{location_key}"` unchanged across schema v1 and v2 so all existing user notes, tasks, favorites, collections, and operation history survive without migration loss.
+  2. Unify read-only dual registry access (`projects.json` authoritative + `esp_rust_projects.json` legacy projection) in `services/registry.rs`, keeping conflicting UUID locations independent with explicit `registry_conflict` diagnostics (`D-0004`).
+  3. Reuse Phase 05 `services/git.rs` (read-only), Phase 06 `services/template/{manifests,commands_diag}.rs`, and Phase 07 `services/cli/{configuration,executable}.rs` with **zero new Rust crates and zero new npm dependencies**.
+  4. Probe command-specific CLI capabilities (`create --help`, `build --help`) rather than guessing from version strings, gate unsupported/hardware operations honestly, and enforce a separate validated trust boundary (`open_verified_project_remote`) for generated-project HTTPS remotes without weakening Phase 05's 3-core-repo `validate_github_url` allowlist.

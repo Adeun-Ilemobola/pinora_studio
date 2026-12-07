@@ -102,7 +102,7 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
   - `metadata: Map<"<uuid>|<canonical_root_key>", { favorite, group, tags, notes, tasks }>` (max 1000 projects; notes ≤ 100,000 bytes; ≤ 30 tags; ≤ 500 tasks)
   - `history: Operation[]` (max 50 persisted summaries; raw `logs` stripped on persist)
 
-## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 07)
+## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 08)
 
 ### 3.1 Structured Error Contract (`StudioError`)
 Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`, serialized across IPC as:
@@ -146,6 +146,11 @@ Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`,
 | `open_template_path` | `async` (`spawn_blocking`) | `relativePath: String, editor: bool` | `StudioResult<()>` | none | Phase 06: strictly contained VS Code / File Explorer opener inside Template root; rejects `..`, symlinks/junctions, and sensitive files (`.env*`, `*.key`, `*.pem`, `device-keys.json`, `wifi_config.rs`) |
 | `inspect_cli_workspace` | `async` (`spawn_blocking`) | `includeRemote?: bool, forceRefresh?: bool` | `StudioResult<CliManagementSnapshot>` | `CliManagementSnapshotSchema.parse` | Phase 07: bounded read-only CLI executable probe (`--version`/`help`, legacy + clap v4), local `pinora_cli` source contract inspection (subcommands, providers, version alignment), dual registry (`esp_rust_projects.json` + `projects.json`), redacted `config.json`, and `MOD-0007` compatibility diagnostics; `includeRemote` defaults `false` (0 GitHub calls) |
 | `open_cli_path` | `async` (`spawn_blocking`) | `scope: "source"\|"registry"\|"config"\|"executable", relativePath: String, editor: bool` | `StudioResult<()>` | none | Phase 07: strictly contained VS Code / File Explorer opener across verified CLI locations; rejects `..`, symlinks/junctions, and sensitive files |
+| `inspect_project_detail` | `async` (`spawn_blocking`) | `key: String, forceRefresh?: bool` | `StudioResult<ProjectDetailSnapshot>` | `ProjectDetailSnapshotSchema.parse` | Phase 08: lazy fingerprint-cached deep project inspection (components, `pinora.toml`, configs, dev commands, diagnostics, read-only local Git, command-specific CLI operation gating); 0 eager startup calls |
+| `get_project_creation_options` | `async` (`spawn_blocking`) | none | `StudioResult<ProjectCreationOptions>` | `ProjectCreationOptionsSchema.parse` | Phase 08: lazy read-only CLI creation capability probe + redacted CLI `config.json` profiles & named sources |
+| `preview_project_creation` | `async` (`spawn_blocking`) | `request: ProjectCreationPreviewRequest` | `StudioResult<ProjectCreationPreview>` | `ProjectCreationPreviewSchema.parse` | Phase 08: non-mutating expected creation plan (`is_dry_run = false`), structured CLI arg vector, overwrite protection, provider rule validation |
+| `open_project_subpath` | `async` (`spawn_blocking`) | `key: String, relativePath: String, editor: bool` | `StudioResult<()>` | none | Phase 08: strictly contained VS Code / File Explorer opener inside a verified project root reusing `safe_resolve_within` (blocks `..`, symlinks/junctions, secret files) |
+| `open_project_remote_url` | `async` (`spawn_blocking`) | `key: String, url: String` | `StudioResult<()>` | none | Phase 08 (`M-0021`): separate validated HTTPS trust boundary matching only the selected project's own verified local Git remotes; never weakens core-repo `validate_github_url` |
 
 ### 3.3 Tauri Events
 
