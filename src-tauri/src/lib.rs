@@ -7,7 +7,7 @@ pub mod services;
 pub mod store;
 
 use config::RuntimeCapabilities;
-use services::jobs::Jobs;
+use services::{jobs::Jobs, repositories::RepositoryManager};
 use std::{path::PathBuf, sync::Arc};
 use store::Store;
 use tauri::Manager;
@@ -15,6 +15,7 @@ use tauri::Manager;
 pub struct Backend {
     pub store: Arc<Store>,
     pub jobs: Arc<Jobs>,
+    pub repositories: Arc<RepositoryManager>,
     pub capabilities: RuntimeCapabilities,
 }
 
@@ -35,6 +36,7 @@ pub fn run() {
             app.manage(Backend {
                 store: Arc::new(Store::new(home.join("studio.json"))),
                 jobs: Arc::new(Jobs::default()),
+                repositories: Arc::new(RepositoryManager::default()),
                 capabilities: RuntimeCapabilities::current(),
             });
             Ok(())
@@ -53,6 +55,16 @@ pub fn run() {
             commands::operations::list_operations,
             commands::operations::stop_operation,
             commands::operations::export_operation,
+            commands::repositories::list_repositories,
+            commands::repositories::refresh_repository,
+            commands::repositories::save_repository_path,
+            commands::repositories::load_repository_history,
+            commands::repositories::load_commit_detail,
+            commands::repositories::load_repository_actions,
+            commands::repositories::load_repository_releases,
+            commands::repositories::load_repository_collaboration,
+            commands::repositories::open_repository_location,
+            commands::repositories::open_repository_url,
         ])
         .build(tauri::generate_context!())
         .expect("Could not initialize Pinora Studio")
