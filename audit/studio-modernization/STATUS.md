@@ -6,7 +6,7 @@
 - **Git branch:** `feature/studio-modernization` (tracking `origin/feature/studio-modernization`; `main` untouched)
 - **Starting base commit:** `94631d5991f55f411e51d29b274c9e94d03ae3f0` (`feat(projects): consolidate project workflows in dashboard`, 2026-09-18)
 - **Pre-modernization baseline commits:** `b37949f` (2026-11-05 historical audit records) & `ebcfdb5` (pre-modernization application working tree; `.claude/launch.json` preserved untracked)
-- **Last validated modernization commit:** Phase 09 code & tests complete at `0c4152563e1a333bf42238c5519ec17ae91da3f8` (checkpoint docs hash recorded in [COMMIT_HISTORY.md](COMMIT_HISTORY.md))
+- **Last validated modernization commit:** `a034a7408288c7af5e56c700f1ab59b9223a3405` (Phase 09 Studio Self-Management checkpoint; code & tests complete at `0c41525`; see [COMMIT_HISTORY.md](COMMIT_HISTORY.md))
 - **Studio version & identifier:** `0.1.0` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json` all aligned); bundle identifier `com.adeun.pinora-studio` (`MOD-0017` resolved & verified via WiX MSI + NSIS packaging)
 - **Working-tree status:** Clean except excluded local `.claude/launch.json` (`MOD-0001` resolved)
 
@@ -23,7 +23,7 @@
 | 06 | Template workspace | Complete | `d0c679e` | [phase-06-template-workspace/README.md](phases/phase-06-template-workspace/README.md) |
 | 07 | CLI management | Complete | `cae23ba` | [phase-07-cli-management/README.md](phases/phase-07-cli-management/README.md) |
 | 08 | Project management | Complete | `8dd55a8` | [phase-08-project-management/README.md](phases/phase-08-project-management/README.md) |
-| 09 | Studio self-management | Complete | *(recording)* | [phase-09-studio-management/README.md](phases/phase-09-studio-management/README.md) |
+| 09 | Studio self-management | Complete | `a034a74` | [phase-09-studio-management/README.md](phases/phase-09-studio-management/README.md) |
 | 10 | Final integration | Pending | — | — |
 
 ## Latest Verification Snapshot (2026-12-06 — Phase 09)
