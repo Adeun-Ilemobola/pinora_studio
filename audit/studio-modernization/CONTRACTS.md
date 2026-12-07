@@ -1,6 +1,6 @@
 # Pinora Studio — Verified Contracts & Metadata Schemas
 
-Last verified: 2026-12-06 (Phase 05 Complete)  
+Last verified: 2026-12-06 (Phase 06 Complete)  
 Verified directly against `pinora_studio` (`feature/studio-modernization`), `pinora_cli/src/*`, and `Pinora_Templat/*`.
 
 ## 1. Project Identification & Registry Contracts (CLI-Owned, Studio Read-Only)
@@ -54,7 +54,7 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
   ui = "UI"
   config = ".pinora"    # (".espConfig" in template repo)
   ```
-- **Current Studio gap:** Studio does **not** currently read `pinora.toml` at all; it reads `.pinora/project_config.json`, `.pinora/template.json`, `justfile`, and `UI/package.json`. Reading `pinora.toml` should be integrated in Phase 06/08.
+- **Phase 06 Template inspection:** Studio's Template Workspace (`src-tauri/src/services/template/manifests.rs`) now parses `pinora.toml` via `toml` v0.8 (tolerating unknown/extra tables without rewriting) and reports discrepancies between `[paths].ui` and `justfile` targets (`MOD-0007`). Generated-project `pinora.toml` reading in `discovery.rs` remains scheduled for Phase 08.
 
 ### 1.5 Project Name Rules
 - **Verified parity** between `pinora_cli/src/project_config.rs:69-89`, `src-tauri/src/config.rs`, and `src/services/schemas.ts`:
@@ -77,7 +77,7 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
   - `metadata: Map<"<uuid>|<canonical_root_key>", { favorite, group, tags, notes, tasks }>` (max 1000 projects; notes ≤ 100,000 bytes; ≤ 30 tags; ≤ 500 tasks)
   - `history: Operation[]` (max 50 persisted summaries; raw `logs` stripped on persist)
 
-## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 05)
+## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 06)
 
 ### 3.1 Structured Error Contract (`StudioError`)
 Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`, serialized across IPC as:
@@ -111,12 +111,14 @@ Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`,
 | `refresh_repository` | `async` (`spawn_blocking`) | `repoId: String, includeRemote: bool, forceRemote: bool` | `StudioResult<RepositorySnapshot>` | `RepositorySnapshotSchema.parse` | Phase 05: targeted single-repository local/remote refresh with stale cache fallback |
 | `save_repository_path` | `async` (`spawn_blocking`) | `repoId: String, localPath: String` | `StudioResult<RepositorySnapshot>` | `RepositorySnapshotSchema.parse` | Phase 05: validates & persists optional local checkout path in `settings.repositories` (empty clears to remote-only/sibling); emits `"studio-workspace-changed"` |
 | `open_repository_location` | `async` (`spawn_blocking`) | `repoId: String, editor: bool` | `StudioResult<()>` | none | Phase 05: opens resolved local checkout in normalized File Explorer or VS Code (`Code.exe -- <path>`) |
-| `open_external_url` | `async` (`spawn_blocking`) | `url: String` | `StudioResult<()>` | none | Phase 05 (`M-0011`): allowlisted HTTPS opener permitting only `https://github.com/Adeun-Ilemobola/{Pinora_Templat,pinora_cli,pinora_studio}(/...)` |
+| `open_repository_url` | `async` (`spawn_blocking`) | `url: String` | `StudioResult<()>` | none | Phase 05 (`M-0011`): allowlisted HTTPS opener permitting only `https://github.com/Adeun-Ilemobola/{Pinora_Templat,pinora_cli,pinora_studio}(/...)` |
 | `load_repository_history` | `async` (`spawn_blocking`) | `repoId, source, branch?, page?, perPage?` | `StudioResult<CommitHistoryPage>` | `CommitHistoryPageSchema.parse` | Phase 05: lazy paginated local Git (`git log --shortstat`) or GitHub remote commit history |
 | `load_commit_detail` | `async` (`spawn_blocking`) | `repoId, source, sha, forceRemote?` | `StudioResult<CommitDetail>` | `CommitDetailSchema.parse` | Phase 05: lazy per-commit metadata & changed-file summary (local `git show` or GitHub commit endpoint) |
 | `load_repository_actions` | `async` (`spawn_blocking`) | `repoId, page?, forceRemote?` | `StudioResult<ActionsPage>` | `ActionsPageSchema.parse` | Phase 05: lazy TTL-cached GitHub Actions workflow runs |
 | `load_repository_releases` | `async` (`spawn_blocking`) | `repoId, page?, forceRemote?` | `StudioResult<ReleasesPage>` | `ReleasesPageSchema.parse` | Phase 05: lazy TTL-cached GitHub releases + remote/local tags + source manifest version |
 | `load_repository_collaboration` | `async` (`spawn_blocking`) | `repoId, page?, forceRemote?` | `StudioResult<CollaborationPage>` | `CollaborationPageSchema.parse` | Phase 05: lazy TTL-cached open GitHub issues and pull requests |
+| `inspect_template_workspace` | `async` (`spawn_blocking`) | `includeRemote?: bool, forceRefresh?: bool` | `StudioResult<TemplateWorkspaceSnapshot>` | `TemplateWorkspaceSnapshotSchema.parse` | Phase 06: fingerprint-cached read-only Template discovery (firmware, protocol, UI variants, manifests, commands, relationships, docs/tests, `MOD-0007` diagnostics); `includeRemote` defaults `false` (0 GitHub calls) |
+| `open_template_path` | `async` (`spawn_blocking`) | `relativePath: String, editor: bool` | `StudioResult<()>` | none | Phase 06: strictly contained VS Code / File Explorer opener inside Template root; rejects `..`, symlinks/junctions, and sensitive files (`.env*`, `*.key`, `*.pem`, `device-keys.json`, `wifi_config.rs`) |
 
 ### 3.3 Tauri Events
 
