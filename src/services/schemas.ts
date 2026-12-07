@@ -5,6 +5,7 @@ export const SettingsSchema = z.object({
   template_path: z.string(),
   theme: z.enum(["dark", "light", "system"]),
   view: z.enum(["grid", "list"]),
+  repositories: z.record(z.string(), z.string()).optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 

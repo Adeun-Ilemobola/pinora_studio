@@ -19,6 +19,8 @@ pub struct Settings {
     pub template_path: String,
     pub theme: String,
     pub view: String,
+    #[serde(default)]
+    pub repositories: BTreeMap<String, String>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -27,6 +29,7 @@ impl Default for Settings {
             template_path: String::new(),
             theme: "dark".into(),
             view: "grid".into(),
+            repositories: BTreeMap::new(),
         }
     }
 }

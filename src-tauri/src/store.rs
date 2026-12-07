@@ -263,6 +263,17 @@ fn validate(data: &StudioStore) -> StudioResult<()> {
             "Studio store exceeds supported record limits; data preserved",
         ));
     }
+    if data.settings.repositories.len() > 50
+        || data
+            .settings
+            .repositories
+            .iter()
+            .any(|(k, v)| k.len() > 100 || v.len() > 1024)
+    {
+        return Err(StudioError::config(
+            "Studio repository path configuration exceeds supported limits; data preserved",
+        ));
+    }
     for meta in data.metadata.values() {
         if meta.notes.len() > 100_000
             || meta.group.len() > 100

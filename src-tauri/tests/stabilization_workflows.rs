@@ -349,6 +349,7 @@ fn settings_and_metadata_survive_restart_and_interrupted_runs_recover() {
         template_path: display_path(&env.root.join("local_template")),
         theme: "light".into(),
         view: "list".into(),
+        ..Settings::default()
     };
     workspace::save_settings(&store, &jobs, custom.clone()).unwrap();
 

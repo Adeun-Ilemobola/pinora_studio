@@ -410,3 +410,63 @@ pub fn open_location(path: &Path, editor: bool) -> StudioResult<()> {
     })?;
     Ok(())
 }
+
+/// Validates that an external repository URL targets only the configured
+/// read-only Pinora GitHub repositories over HTTPS without shell metacharacters.
+pub fn validate_github_url(url: &str) -> StudioResult<String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || trimmed.len() > 2048 {
+        return Err(StudioError::invalid_argument("Invalid repository URL"));
+    }
+    if trimmed.chars().any(|c| {
+        c.is_control()
+            || c.is_whitespace()
+            || matches!(c, '"' | '\'' | '`' | '<' | '>' | '|' | '&' | ';' | '\\')
+    }) {
+        return Err(StudioError::invalid_argument(
+            "Repository URL contains disallowed characters",
+        ));
+    }
+
+    let allowed_prefixes = crate::repo_models::CORE_REPOSITORIES
+        .iter()
+        .map(|spec| spec.remote_url())
+        .collect::<Vec<_>>();
+    let matched = allowed_prefixes.iter().any(|prefix| {
+        trimmed == prefix
+            || trimmed
+                .strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with('/'))
+    });
+    if !matched {
+        return Err(StudioError::unsupported(
+            "Only configured Pinora GitHub repository HTTPS URLs can be opened from Studio",
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+pub fn open_external_url(url: &str) -> StudioResult<()> {
+    let validated = validate_github_url(url)?;
+    #[cfg(windows)]
+    let mut cmd = {
+        let mut c = command("C:/Windows/explorer.exe");
+        c.arg(&validated);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = command("open");
+        c.arg(&validated);
+        c
+    };
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    let mut cmd = {
+        let mut c = command("xdg-open");
+        c.arg(&validated);
+        c
+    };
+    cmd.spawn()
+        .map_err(|e| StudioError::process(format!("Cannot open browser: {e}")).with_detail(e))?;
+    Ok(())
+}

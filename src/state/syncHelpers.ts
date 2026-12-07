@@ -146,7 +146,12 @@ export function reconcileSettingsDraft(params: {
     };
   }
 
-  const nextDraft: Settings = { ...draft };
+  const nextDraft: Settings = {
+    ...draft,
+    ...(persisted.repositories !== undefined
+      ? { repositories: { ...persisted.repositories } }
+      : {}),
+  };
   let conflict = false;
 
   for (const key of SETTINGS_KEYS) {
@@ -156,8 +161,13 @@ export function reconcileSettingsDraft(params: {
     if (userEdited && externallyChanged && draft[key] !== persisted[key]) {
       conflict = true;
     } else if (!userEdited && externallyChanged) {
-      // Type-safe key assignment across heterogeneous Settings fields.
-      (nextDraft as Record<string, string>)[key] = persisted[key];
+      if (key === "theme") {
+        nextDraft.theme = persisted.theme;
+      } else if (key === "view") {
+        nextDraft.view = persisted.view;
+      } else {
+        nextDraft[key] = persisted[key];
+      }
     }
   }
 
