@@ -243,3 +243,109 @@
   font-size: 11.5px;
   color: var(--subtle);
 }
+
+/* Phase 08 — Provider-aware project creation dialog & preview */
+.create-dialog {
+  width: min(680px, calc(100vw - 32px));
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+}
+
+.source-choice.three-col {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.create-mode-section,
+.create-subfields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.provider-select-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.creation-preview-box {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--alt);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.preview-disclaimer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.preview-row,
+.preview-command,
+.preview-components {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.preview-row code,
+.preview-command code {
+  font: 11.5px var(--mono);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 10px;
+  word-break: break-all;
+}
+
+.preview-comp-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preview-comp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 11.5px;
+}
+
+.preview-comp-pill code {
+  font: 11px var(--mono);
+  color: var(--accent);
+}
+
+.preview-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+
+.preview-messages.warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.preview-messages.bad {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.preview-messages p {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}

@@ -1,8 +1,6 @@
 import {
   ArrowRight,
   FolderOpen,
-  GitBranch,
-  HardDrive,
   LoaderCircle,
   Plus,
   RotateCcw,
@@ -15,12 +13,22 @@ import {
   StudioDialog,
 } from "@/components/common";
 import { bridge } from "@/services/bridge";
+import {
+  projectsBridge,
+  type ProjectCreationOptions,
+  type ProjectCreationPreview,
+} from "@/services/projects";
 import { isActive, nameError } from "@/services/schemas";
 import {
   shouldResetCreateDialog,
   useOperations,
   useWorkspaceState,
 } from "@/state";
+import {
+  CreateModeSection,
+  type CreationMode,
+} from "./create/CreateModeSection";
+import { CreationPreviewPanel } from "./create/CreationPreviewPanel";
 
 export interface CreateProjectDialogProps {
   open: boolean;
@@ -40,12 +48,20 @@ export function CreateProjectDialog({
 
   const [name, setName] = useState("");
   const [parent, setParent] = useState("");
-  const [source, setSource] = useState<"remote" | "local">("remote");
+  const [mode, setMode] = useState<CreationMode>("profile");
+  const [profile, setProfile] = useState("");
+  const [firmwareSource, setFirmwareSource] = useState("");
+  const [uiSource, setUiSource] = useState("");
+  const [protocolSource, setProtocolSource] = useState("");
   const [template, setTemplate] = useState("");
   const [reference, setReference] = useState("");
   const [error, setError] = useState("");
   const [runId, setRunId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const [options, setOptions] = useState<ProjectCreationOptions | null>(null);
+  const [preview, setPreview] = useState<ProjectCreationPreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const run = runs.find(operation => operation.id === runId);
   const active = isActive(run) || submitting;
@@ -55,6 +71,7 @@ export function CreateProjectDialog({
     template || workspace?.store.settings.template_path || "";
 
   const wasOpenRef = useRef(open);
+  const previewSeqRef = useRef(0);
 
   const resetForNextProject = () => {
     setRunId("");
@@ -66,17 +83,89 @@ export function CreateProjectDialog({
     const justOpened = open && !wasOpenRef.current;
     wasOpenRef.current = open;
 
-    if (
-      justOpened &&
-      shouldResetCreateDialog({
-        open,
-        hasTrackedRun: Boolean(runId),
-        isTrackedRunActive: active,
-      })
-    ) {
-      resetForNextProject();
+    if (justOpened) {
+      if (
+        shouldResetCreateDialog({
+          open,
+          hasTrackedRun: Boolean(runId),
+          isTrackedRunActive: active,
+        })
+      ) {
+        resetForNextProject();
+      }
+      // Lazily load verified CLI creation options only when the dialog opens.
+      void projectsBridge
+        .creationOptions()
+        .then(opts => {
+          setOptions(opts);
+          if (!parent && opts.default_parent) {
+            setParent(opts.default_parent);
+          }
+        })
+        .catch(() => {
+          setOptions(null);
+        });
     }
-  }, [open, runId, active]);
+  }, [open, runId, active, parent]);
+
+  // Debounced non-mutating creation preview whenever form inputs change while open.
+  useEffect(() => {
+    if (!open || active) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const seq = ++previewSeqRef.current;
+      setPreviewLoading(true);
+      void projectsBridge
+        .previewCreation({
+          name: name.trim(),
+          parent: parent.trim(),
+          mode,
+          profile: mode !== "local_template" && profile ? profile : undefined,
+          firmware_source:
+            mode === "composable" && firmwareSource ? firmwareSource : undefined,
+          ui_source: mode === "composable" && uiSource ? uiSource : undefined,
+          protocol_source:
+            mode === "composable" && protocolSource ? protocolSource : undefined,
+          template_path:
+            mode === "local_template" && effectiveTemplate
+              ? effectiveTemplate
+              : undefined,
+          git_ref:
+            mode === "profile" && reference.trim()
+              ? reference.trim()
+              : undefined,
+        })
+        .then(result => {
+          if (previewSeqRef.current === seq) {
+            setPreview(result);
+          }
+        })
+        .catch(() => {
+          if (previewSeqRef.current === seq) {
+            setPreview(null);
+          }
+        })
+        .finally(() => {
+          if (previewSeqRef.current === seq) {
+            setPreviewLoading(false);
+          }
+        });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [
+    open,
+    active,
+    name,
+    parent,
+    mode,
+    profile,
+    firmwareSource,
+    uiSource,
+    protocolSource,
+    effectiveTemplate,
+    reference,
+  ]);
 
   const pickDirectory = async (target: "parent" | "template") => {
     try {
@@ -107,8 +196,12 @@ export function CreateProjectDialog({
       setError("Choose an existing parent directory.");
       return;
     }
-    if (source === "local" && !effectiveTemplate) {
+    if (mode === "local_template" && !effectiveTemplate) {
       setError("Choose a local template directory.");
+      return;
+    }
+    if (preview && !preview.valid && preview.errors.length > 0) {
+      setError(preview.errors[0]);
       return;
     }
 
@@ -116,11 +209,21 @@ export function CreateProjectDialog({
     try {
       const operation = await start({
         action: "create",
-        name,
-        parent,
-        ...(source === "local"
+        name: name.trim(),
+        parent: parent.trim(),
+        ...(mode === "local_template"
           ? { template: effectiveTemplate }
-          : { reference: reference.trim() }),
+          : mode === "composable"
+            ? {
+                ...(profile ? { profile } : {}),
+                ...(firmwareSource ? { firmware_source: firmwareSource } : {}),
+                ...(uiSource ? { ui_source: uiSource } : {}),
+                ...(protocolSource ? { protocol_source: protocolSource } : {}),
+              }
+            : {
+                ...(profile && options?.cli_supports_composable ? { profile } : {}),
+                ...(reference.trim() ? { reference: reference.trim() } : {}),
+              }),
       });
       setRunId(operation.id);
     } catch (err) {
@@ -141,15 +244,30 @@ export function CreateProjectDialog({
     }
   };
 
+  const cliBlocked = options !== null && !options.cli_compatible;
+  const submitDisabled =
+    active ||
+    busy ||
+    !ready ||
+    cliBlocked ||
+    (preview !== null && !preview.valid);
+
   return (
     <StudioDialog
       open={open}
       onOpenChange={onOpenChange}
       title="Make something new."
-      description="A firmware, a desktop app, and a shared language between them."
+      description="Create a Pinora project through the verified Pinora CLI with a preflight preview."
       className="create-dialog"
     >
       <form onSubmit={event => void handleSubmit(event)}>
+        {cliBlocked && options && (
+          <ErrorBox>
+            <strong>Pinora CLI creation unavailable ({options.cli_status})</strong>
+            <p>{options.cli_detail}</p>
+          </ErrorBox>
+        )}
+
         <fieldset disabled={active} className="form-fields">
           <label>
             Project name
@@ -187,148 +305,114 @@ export function CreateProjectDialog({
             </div>
           </label>
 
-          <div>
-            <span className="field-label">Template source</span>
-            <div className="source-choice">
-              <button
-                type="button"
-                className={source === "remote" ? "selected" : ""}
-                aria-pressed={source === "remote"}
-                onClick={() => setSource("remote")}
-              >
-                <GitBranch size={18} />
-                <span>
-                  Maintained remote
-                  <small>GitHub · network required</small>
-                </span>
-              </button>
-              <button
-                type="button"
-                className={source === "local" ? "selected" : ""}
-                aria-pressed={source === "local"}
-                onClick={() => setSource("local")}
-              >
-                <HardDrive size={18} />
-                <span>
-                  Local template
-                  <small>Your source · works offline</small>
-                </span>
-              </button>
-            </div>
-          </div>
+          <CreateModeSection
+            mode={mode}
+            options={options}
+            profile={profile}
+            firmwareSource={firmwareSource}
+            uiSource={uiSource}
+            protocolSource={protocolSource}
+            templatePath={effectiveTemplate}
+            gitRef={reference}
+            onModeChange={setMode}
+            onProfileChange={setProfile}
+            onFirmwareSourceChange={setFirmwareSource}
+            onUiSourceChange={setUiSource}
+            onProtocolSourceChange={setProtocolSource}
+            onTemplatePathChange={setTemplate}
+            onGitRefChange={setReference}
+            onPickTemplate={() => void pickDirectory("template")}
+          />
 
-          {source === "local" ? (
-            <label>
-              Template directory
-              <div className="input-action">
-                <input
-                  aria-label="Template directory"
-                  value={effectiveTemplate}
-                  onChange={event => setTemplate(event.target.value)}
-                  placeholder="Path to a Pinora template"
-                />
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => void pickDirectory("template")}
-                  aria-label="Browse template directory"
-                >
-                  <FolderOpen size={16} />
-                </button>
-              </div>
-            </label>
-          ) : (
-            <label>
-              Branch or tag <span className="muted">(optional)</span>
-              <input
-                aria-label="Branch or tag"
-                value={reference}
-                onChange={event => setReference(event.target.value)}
-                placeholder="main"
-              />
-            </label>
-          )}
-
-          <div className="destination">
-            <span className="eyebrow">DESTINATION PREVIEW</span>
-            <code>
-              {parent ? destination : "Choose a parent directory above"}
-            </code>
-            <small>
-              Creates source only. Does not build, flash, or launch the
-              generated app.
-            </small>
-          </div>
+          <CreationPreviewPanel preview={preview} loading={previewLoading} />
         </fieldset>
 
         {error && <ErrorBox>{error}</ErrorBox>}
 
         {run && (
-          <section className="creation-run">
+          <div className="dialog-progress">
             <div className="between">
-              <strong>{run.label}</strong>
+              <strong>{run.message || run.label}</strong>
               <StatusBadge value={run.status} />
             </div>
             <RunProgress op={run} />
-            {!isActive(run) && <p>{run.message}</p>}
             <div className="actions">
               <button
                 type="button"
-                className="btn small"
+                className="text-button"
                 onClick={() => {
                   onOpenChange(false);
                   onRun(run.id);
                 }}
               >
-                Inspect output
+                Open activity log
                 <ArrowRight size={14} />
               </button>
-              {!isActive(run) && (
-                <button
-                  type="button"
-                  className="btn small"
-                  onClick={() => void recoverDestination()}
-                >
-                  {run.status === "succeeded"
-                    ? "Open project"
-                    : "Open retained destination"}
-                </button>
+              {run.status === "succeeded" && (
+                <>
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={resetForNextProject}
+                  >
+                    <RotateCcw size={14} />
+                    Create another project
+                  </button>
+                  <button
+                    type="button"
+                    className="btn primary small"
+                    onClick={() => void recoverDestination()}
+                  >
+                    Open project
+                  </button>
+                </>
               )}
-              {!isActive(run) && (
-                <button
-                  type="button"
-                  className="btn small"
-                  onClick={resetForNextProject}
-                >
-                  <RotateCcw size={13} />
-                  {run.status === "succeeded"
-                    ? "Create another project"
-                    : "Start over"}
-                </button>
-              )}
+              {(run.status === "failed" || run.status === "cancelled") &&
+                parent &&
+                name && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={resetForNextProject}
+                    >
+                      <RotateCcw size={14} />
+                      Start over
+                    </button>
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => void recoverDestination()}
+                    >
+                      Open folder if created
+                    </button>
+                  </>
+                )}
             </div>
-          </section>
+          </div>
         )}
 
-        <footer className="dialog-footer">
-          <span>
-            {active
-              ? "You can close this dialog. The operation stays in Activity."
-              : "Your project stays on your machine."}
-          </span>
+        <div className="dialog-footer">
           <button
-            className="btn primary"
-            disabled={busy || !ready || run?.status === "succeeded"}
+            type="button"
+            className="btn"
+            onClick={() => onOpenChange(false)}
+          >
+            {active ? "Close dialog" : "Cancel"}
+          </button>
+          <button
             type="submit"
+            className="btn primary"
+            disabled={submitDisabled}
           >
             {active ? (
-              <LoaderCircle className="spin" size={16} />
+              <LoaderCircle size={16} className="spin" />
             ) : (
               <Plus size={16} />
             )}
             {active ? "Creating…" : "Create project"}
           </button>
-        </footer>
+        </div>
       </form>
     </StudioDialog>
   );
