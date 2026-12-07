@@ -1,6 +1,6 @@
 # Pinora Studio Modernization — Architecture Decisions
 
-Last updated: 2026-12-06 (Phase 04 Complete)  
+Last updated: 2026-12-06 (Phase 05 Complete)  
 Active branch: `feature/studio-modernization` (baseline `94631d5991f55f411e51d29b274c9e94d03ae3f0` preserved)
 
 ## Retained Decisions from Historical Audit (`audit/documentation/DECISIONS.md`)
@@ -111,3 +111,11 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
 - **Date:** 2026-12-06 (Phase 04)
 - **Context:** `bun run tauri build` fails installer bundling because `tauri.conf.json` specifies `"identifier": "com.adeun.pinora_studio"` (underscore disallowed by Tauri 2 bundlers), whereas `app_data_dir()` maps directly to `%APPDATA%\com.adeun.pinora_studio\studio.json`.
 - **Decision:** Do not silently rename the bundle identifier during stabilization, which could orphan existing user `studio.json` stores. Register as `MOD-0017` and schedule a maintainer-approved rename to `com.adeun.pinora-studio` with explicit legacy-directory fallback/migration in Phase 09/10.
+
+### M-0018 — Rust-Backend Repository Intelligence (`ureq` + Prompt-Free Read-Only Git + Allowlisted GitHub Opener)
+- **Date:** 2026-12-06 (Phase 05)
+- **Context:** Phase 05 requires inspecting local Git checkouts and GitHub REST API state for `Pinora_Templat`, `pinora_cli`, and `pinora_studio` without weakening the WebView CSP, without mutating read-only reference repositories, and without introducing heavyweight async HTTP runtimes or eager startup network traffic.
+- **Decision:**
+  1. Execute all GitHub REST calls in the Rust backend via lightweight synchronous `ureq` (`v3.4.1`, JSON feature) inside `spawn_blocking` commands, preserving the WebView CSP (`connect-src ipc: http://ipc.localhost`).
+  2. Enforce strictly read-only local Git execution (`--no-optional-locks`, `-c core.quotepath=false`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, 10s timeout, 2 MiB cap) and never run `git fetch` or any mutating subcommand; report unfetched remote tips honestly as `remote_commit_not_in_local_db`.
+  3. Cache remote overview/detail snapshots in memory with TTL + stale fallback, keep loading lazy on the Repositories route (`RepositoriesContext`), support anonymous public access plus optional backend-only `PINORA_GITHUB_TOKEN`/`GITHUB_TOKEN`, and implement `M-0011`'s allowlisted `open_external_url` restricted to the three `https://github.com/Adeun-Ilemobola/...` repositories.

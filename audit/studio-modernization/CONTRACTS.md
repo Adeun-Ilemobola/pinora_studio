@@ -1,6 +1,6 @@
 # Pinora Studio — Verified Contracts & Metadata Schemas
 
-Last verified: 2026-12-06 (Phase 03 Complete)  
+Last verified: 2026-12-06 (Phase 05 Complete)  
 Verified directly against `pinora_studio` (`feature/studio-modernization`), `pinora_cli/src/*`, and `Pinora_Templat/*`.
 
 ## 1. Project Identification & Registry Contracts (CLI-Owned, Studio Read-Only)
@@ -72,12 +72,12 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
   - Writes previous valid file to `studio.json.bak` and atomically renames temp file over `studio.json`.
 - **Top-level fields:**
   - `schema_version: 1`
-  - `settings: { cli_path, template_path, theme ("dark"|"light"|"system"), view ("grid"|"list") }`
+  - `settings: { cli_path, template_path, theme ("dark"|"light"|"system"), view ("grid"|"list"), repositories?: Map<repo_id, local_path> }` (`repositories` added backward-compatibly via `#[serde(default)]` in Phase 05, bounded validation in `store.rs`)
   - `catalog: [{ root, id }]` (Studio-only imported directories; max 500)
   - `metadata: Map<"<uuid>|<canonical_root_key>", { favorite, group, tags, notes, tasks }>` (max 1000 projects; notes ≤ 100,000 bytes; ≤ 30 tags; ≤ 500 tasks)
   - `history: Operation[]` (max 50 persisted summaries; raw `logs` stripped on persist)
 
-## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 03)
+## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 05)
 
 ### 3.1 Structured Error Contract (`StudioError`)
 Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`, serialized across IPC as:
@@ -107,6 +107,16 @@ Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`,
 | `stop_operation` | `sync` (non-blocking) | `id: String` | `StudioResult<()>` | none | Windows Job Object tree termination; emits `Stopping` event |
 | `open_project_location` | `async` (`spawn_blocking`) | `key: String, target: String, editor: bool` | `StudioResult<()>` | none | Scoped to inspected roots/parts/sources; normalizes Windows `\\?\` paths before invoking `Code.exe -- <path>` or `explorer.exe` |
 | `export_operation` | `async` (`spawn_blocking`) | `id: String` | `StudioResult<Option<String>>` | TS `string \| null` | Native save dialog via `tauri-plugin-dialog` |
+| `list_repositories` | `async` (`spawn_blocking`) | `includeRemote: bool, forceRemote: bool` | `StudioResult<Vec<RepositorySnapshot>>` | `RepositorySnapshotSchema.array().parse` | Phase 05: concurrent (3-thread) read-only local Git + TTL-cached GitHub overview for `pinora_template`, `pinora_cli`, `pinora_studio` |
+| `refresh_repository` | `async` (`spawn_blocking`) | `repoId: String, includeRemote: bool, forceRemote: bool` | `StudioResult<RepositorySnapshot>` | `RepositorySnapshotSchema.parse` | Phase 05: targeted single-repository local/remote refresh with stale cache fallback |
+| `save_repository_path` | `async` (`spawn_blocking`) | `repoId: String, localPath: String` | `StudioResult<RepositorySnapshot>` | `RepositorySnapshotSchema.parse` | Phase 05: validates & persists optional local checkout path in `settings.repositories` (empty clears to remote-only/sibling); emits `"studio-workspace-changed"` |
+| `open_repository_location` | `async` (`spawn_blocking`) | `repoId: String, editor: bool` | `StudioResult<()>` | none | Phase 05: opens resolved local checkout in normalized File Explorer or VS Code (`Code.exe -- <path>`) |
+| `open_external_url` | `async` (`spawn_blocking`) | `url: String` | `StudioResult<()>` | none | Phase 05 (`M-0011`): allowlisted HTTPS opener permitting only `https://github.com/Adeun-Ilemobola/{Pinora_Templat,pinora_cli,pinora_studio}(/...)` |
+| `load_repository_history` | `async` (`spawn_blocking`) | `repoId, source, branch?, page?, perPage?` | `StudioResult<CommitHistoryPage>` | `CommitHistoryPageSchema.parse` | Phase 05: lazy paginated local Git (`git log --shortstat`) or GitHub remote commit history |
+| `load_commit_detail` | `async` (`spawn_blocking`) | `repoId, source, sha, forceRemote?` | `StudioResult<CommitDetail>` | `CommitDetailSchema.parse` | Phase 05: lazy per-commit metadata & changed-file summary (local `git show` or GitHub commit endpoint) |
+| `load_repository_actions` | `async` (`spawn_blocking`) | `repoId, page?, forceRemote?` | `StudioResult<ActionsPage>` | `ActionsPageSchema.parse` | Phase 05: lazy TTL-cached GitHub Actions workflow runs |
+| `load_repository_releases` | `async` (`spawn_blocking`) | `repoId, page?, forceRemote?` | `StudioResult<ReleasesPage>` | `ReleasesPageSchema.parse` | Phase 05: lazy TTL-cached GitHub releases + remote/local tags + source manifest version |
+| `load_repository_collaboration` | `async` (`spawn_blocking`) | `repoId, page?, forceRemote?` | `StudioResult<CollaborationPage>` | `CollaborationPageSchema.parse` | Phase 05: lazy TTL-cached open GitHub issues and pull requests |
 
 ### 3.3 Tauri Events
 
@@ -125,4 +135,4 @@ Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`,
 ## 4. Tauri Capabilities & Security Contract
 - **`src-tauri/capabilities/default.json`:** Main window permits only `core:default`, `dialog:allow-open`, and `clipboard-manager:allow-write-text`.
 - **`src-tauri/tauri.conf.json`:** Explicit production CSP (`default-src 'self'; script-src 'self'; ...; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'`).
-- **Notable future consideration (Phase 05):** Any GitHub API requests should be executed in the Rust backend (not from the WebView), preserving the strict WebView CSP and keeping caching/rate-limit handling centralized.
+- **Phase 05 verification:** All GitHub REST API requests execute strictly inside the Rust backend (`ureq` v3.4.1 in `src-tauri/src/services/github.rs`). WebView CSP remains locked down (`connect-src ipc: http://ipc.localhost`), optional `PINORA_GITHUB_TOKEN`/`GITHUB_TOKEN` stays backend-only and is never serialized to IPC or logs, and external links are strictly allowlisted via `open_external_url`.

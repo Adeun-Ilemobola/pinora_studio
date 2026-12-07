@@ -1,15 +1,15 @@
 # Pinora Ecosystem — Repository Inventory
 
-Last verified: 2026-12-06 (Phase 00)  
+Last verified: 2026-12-06 (Phase 05 read-only live verification)  
 Revalidate whenever any listed repository HEAD commit, branch, or working-tree state changes.
 
 ## 1. Summary Matrix
 
 | Repository | Role | Authorization | GitHub URL | Local Path Observed | Checked-Out Branch | Local HEAD Commit | Remote Default Branch & Tip | Working Tree State | Primary Version(s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `pinora_studio` | Centralized desktop workbench | **Writable (sole target)** | `https://github.com/Adeun-Ilemobola/pinora_studio` | `C:\Dev\Pinora\pinora_studio` | `main` | `94631d5991f55f411e51d29b274c9e94d03ae3f0` (2026-09-18) | `main` (`94631d5`) | **Dirty** (56 entries: 2026-11-05 audit/rewrite + 2026-11-10/11 visual pass) | `0.1.0` (`package.json`, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`) |
-| `Pinora_Templat` | Firmware, protocol & desktop template | **Read-only reference** | `https://github.com/Adeun-Ilemobola/Pinora_Templat` | `C:\Dev\Pinora\Pinora_Templat` | `feature/ui-gpui-migration` | `f38253e89e8cd561573e46f39d23a5fdb5a7061c` (2026-12-04) | `main` (`b4911cee6fb36bb2b2806b9d0b4caa6def2ab93a`, 2026-11-28) | **Dirty** (4 modified firmware files + `hc595.rs`, master prompt, `audit.zip`) | `0.8.0-alpha` (`pinora.toml`, `Firmware_Templates`, `protocol`, `UI`, `UI_GPUI`) |
-| `pinora_cli` | Project scaffolding & workflow CLI | **Read-only reference** | `https://github.com/Adeun-Ilemobola/pinora_cli` | `C:\Dev\Pinora\pinora_cli` | `main` | `eb1745609b1c2da2a6ae9b901ec8dff287bb0e9a` (2026-09-17) | `main` (`eb17456`) | **Dirty** (extensive 2026-11 audit/refactor uncommitted; no compiled `target/` binary present) | `0.1.0` (`Cargo.toml`) |
+| `pinora_studio` | Centralized desktop workbench | **Writable (sole target)** | `https://github.com/Adeun-Ilemobola/pinora_studio` | `C:\Dev\Pinora\pinora_studio` | `feature/studio-modernization` | `80cac821b3aae44fd33c36495786bf486cec742b` (2026-12-06) | `main` (`94631d5`, untouched); `feature/studio-modernization` (`80cac82`) | Clean except excluded `.claude/launch.json` | `0.1.0` (`package.json`, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`) |
+| `Pinora_Templat` | Firmware, protocol & desktop template | **Read-only reference** | `https://github.com/Adeun-Ilemobola/Pinora_Templat` | `C:\Dev\Pinora\Pinora_Templat` | `feature/ui-gpui-migration` | `f38253e89e8cd561573e46f39d23a5fdb5a7061c` (2026-12-04) | `main` (`b4911cee`, 2026-11-28); `feature/ui-gpui-migration` (`f38253e8`) | **Dirty** (7 unchanged entries preserved read-only) | `0.8.0-alpha` (`pinora.toml`, `Firmware_Templates`, `protocol`, `UI`, `UI_GPUI`) |
+| `pinora_cli` | Project scaffolding & workflow CLI | **Read-only reference** | `https://github.com/Adeun-Ilemobola/pinora_cli` | `C:\Dev\Pinora\pinora_cli` | `main` | `eb1745609b1c2da2a6ae9b901ec8dff287bb0e9a` (2026-09-17) | `main` (`eb17456`) | **Dirty** (30 unchanged entries preserved read-only; no compiled `target/` binary present) | `0.1.0` (`Cargo.toml`) |
 
 > Note: Personal local paths observed on this development machine (`C:\Dev\Pinora\...`) are documented here for inventory purposes only and must **never** be hardcoded as universal defaults in Studio.
 
