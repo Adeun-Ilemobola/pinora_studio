@@ -1,24 +1,68 @@
 import { X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { resolveBreadcrumb, type StudioRoute } from "@/app/navigation/routes";
 import { useShortcuts } from "@/app/navigation/useShortcuts";
-import { ErrorBox } from "@/components/common";
+import { ErrorBox, RouteErrorBoundary } from "@/components/common";
 import { ActivityDock } from "@/pages/activity/ActivityDock";
-import { ActivityPage } from "@/pages/activity/ActivityPage";
-import { CliPage } from "@/pages/cli/CliPage";
-import { CreateProjectDialog } from "@/pages/projects/CreateProjectDialog";
 import { PortfolioPage } from "@/pages/projects/PortfolioPage";
-import { ProjectWorkspacePage } from "@/pages/projects/workspace/ProjectWorkspacePage";
-import { RepositoriesPage } from "@/pages/repositories/RepositoriesPage";
-import { RepositoryDetailPage } from "@/pages/repositories/RepositoryDetailPage";
-import { SettingsPage } from "@/pages/settings/SettingsPage";
-import { StudioPage } from "@/pages/studio/StudioPage";
-import { TemplatePage } from "@/pages/template/TemplatePage";
 import { bridge } from "@/services/bridge";
 import { useRepositories, useRunnerStatus, useWorkspaceState } from "@/state";
 import { CommandPalette } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
+
+// Route-level code splitting: keep Portfolio landing view eager and lazy-load secondary views & dialogs.
+const ActivityPage = lazy(() =>
+  import("@/pages/activity/ActivityPage").then(m => ({ default: m.ActivityPage }))
+);
+const CliPage = lazy(() =>
+  import("@/pages/cli/CliPage").then(m => ({ default: m.CliPage }))
+);
+const CreateProjectDialog = lazy(() =>
+  import("@/pages/projects/CreateProjectDialog").then(m => ({
+    default: m.CreateProjectDialog,
+  }))
+);
+const ProjectWorkspacePage = lazy(() =>
+  import("@/pages/projects/workspace/ProjectWorkspacePage").then(m => ({
+    default: m.ProjectWorkspacePage,
+  }))
+);
+const RepositoriesPage = lazy(() =>
+  import("@/pages/repositories/RepositoriesPage").then(m => ({
+    default: m.RepositoriesPage,
+  }))
+);
+const RepositoryDetailPage = lazy(() =>
+  import("@/pages/repositories/RepositoryDetailPage").then(m => ({
+    default: m.RepositoryDetailPage,
+  }))
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/settings/SettingsPage").then(m => ({ default: m.SettingsPage }))
+);
+const StudioPage = lazy(() =>
+  import("@/pages/studio/StudioPage").then(m => ({ default: m.StudioPage }))
+);
+const TemplatePage = lazy(() =>
+  import("@/pages/template/TemplatePage").then(m => ({ default: m.TemplatePage }))
+);
+
+function RouteFallback({ label }: { label: string }) {
+  return (
+    <div className="surface route-fallback" role="status" aria-live="polite">
+      <p className="muted">Loading {label}…</p>
+    </div>
+  );
+}
 
 function RepositoryDetailHost({
   repoId,
@@ -36,11 +80,7 @@ function RepositoryDetailHost({
   const repo = repositories.find(item => item.id === repoId);
   if (!repo) {
     if (loading || repositories.length === 0) {
-      return (
-        <div className="surface repo-panel">
-          <p className="muted">Loading repository intelligence…</p>
-        </div>
-      );
+      return <RouteFallback label="repository intelligence" />;
     }
     return <RepositoriesPage onSelectRepository={onSelectRepository} />;
   }
@@ -149,6 +189,8 @@ export function AppShell() {
     repositoryName: REPO_LABELS[selectedRepoId] ?? (selectedRepoId || undefined),
   });
 
+  const routeBoundaryKey = `${route}:${selectedProjectKey}:${selectedRepoId}:${selectedGroup}`;
+
   return (
     <div className="studio-shell">
       <Sidebar
@@ -195,62 +237,70 @@ export function AppShell() {
             </ErrorBox>
           )}
 
-          {route === "settings" ? (
-            <SettingsPage />
-          ) : route === "studio" ? (
-            <StudioPage
-              onNavigate={navigate}
-              onOpenRepository={openRepository}
-            />
-          ) : route === "cli" ? (
-            <CliPage
-              onConfigureExecutable={() => navigate("settings")}
-              onOpenRepository={openRepository}
-              onOpenTemplate={() => navigate("template")}
-              onOpenProject={openProject}
-            />
-          ) : route === "template" ? (
-            <TemplatePage onOpenRepository={openRepository} />
-          ) : route === "repositories" ? (
-            <RepositoriesPage onSelectRepository={openRepository} />
-          ) : route === "repository" && selectedRepoId ? (
-            <RepositoryDetailHost
-              repoId={selectedRepoId}
-              onBack={() => navigate("repositories")}
-              onSelectRepository={openRepository}
-            />
-          ) : route === "activity" ? (
-            <ActivityPage
-              selected={selectedRunId}
-              onSelect={setSelectedRunId}
-            />
-          ) : route === "project" && currentProject ? (
-            <ProjectWorkspacePage
-              key={currentProject.key}
-              project={currentProject}
-              onBack={() => navigate("portfolio")}
-              onRun={openRun}
-            />
-          ) : (
-            <PortfolioPage
-              onProject={openProject}
-              onCreate={() => setCreateOpen(true)}
-              onImport={() => void importProject()}
-              favoriteOnly={route === "favorites"}
-              group={route === "group" ? selectedGroup : ""}
-            />
-          )}
+          <RouteErrorBoundary routeKey={routeBoundaryKey}>
+            <Suspense fallback={<RouteFallback label={breadcrumb.toLowerCase()} />}>
+              {route === "settings" ? (
+                <SettingsPage />
+              ) : route === "studio" ? (
+                <StudioPage
+                  onNavigate={navigate}
+                  onOpenRepository={openRepository}
+                />
+              ) : route === "cli" ? (
+                <CliPage
+                  onConfigureExecutable={() => navigate("settings")}
+                  onOpenRepository={openRepository}
+                  onOpenTemplate={() => navigate("template")}
+                  onOpenProject={openProject}
+                />
+              ) : route === "template" ? (
+                <TemplatePage onOpenRepository={openRepository} />
+              ) : route === "repositories" ? (
+                <RepositoriesPage onSelectRepository={openRepository} />
+              ) : route === "repository" && selectedRepoId ? (
+                <RepositoryDetailHost
+                  repoId={selectedRepoId}
+                  onBack={() => navigate("repositories")}
+                  onSelectRepository={openRepository}
+                />
+              ) : route === "activity" ? (
+                <ActivityPage
+                  selected={selectedRunId}
+                  onSelect={setSelectedRunId}
+                />
+              ) : route === "project" && currentProject ? (
+                <ProjectWorkspacePage
+                  key={currentProject.key}
+                  project={currentProject}
+                  onBack={() => navigate("portfolio")}
+                  onRun={openRun}
+                />
+              ) : (
+                <PortfolioPage
+                  onProject={openProject}
+                  onCreate={() => setCreateOpen(true)}
+                  onImport={() => void importProject()}
+                  favoriteOnly={route === "favorites"}
+                  group={route === "group" ? selectedGroup : ""}
+                />
+              )}
+            </Suspense>
+          </RouteErrorBoundary>
         </main>
 
         <ActivityDock onClick={() => navigate("activity")} />
       </div>
 
-      <CreateProjectDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onProject={openProject}
-        onRun={openRun}
-      />
+      {createOpen && (
+        <Suspense fallback={null}>
+          <CreateProjectDialog
+            open={createOpen}
+            onOpenChange={setCreateOpen}
+            onProject={openProject}
+            onRun={openRun}
+          />
+        </Suspense>
+      )}
 
       <CommandPalette
         open={commandOpen}

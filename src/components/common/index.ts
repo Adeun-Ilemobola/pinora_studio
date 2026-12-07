@@ -3,6 +3,7 @@ export { CountPill } from "./CountPill";
 export { EmptyState } from "./EmptyState";
 export { ErrorBox } from "./ErrorBox";
 export { PageHeader } from "./PageHeader";
+export { RouteErrorBoundary } from "./RouteErrorBoundary";
 export { RunProgress } from "./RunProgress";
 export { StatTile } from "./StatTile";
 export { StatusBadge } from "./StatusBadge";
