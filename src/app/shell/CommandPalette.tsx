@@ -8,6 +8,7 @@ import {
   Plus,
   Search,
   Settings2,
+  Terminal,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -84,6 +85,11 @@ export function CommandPalette({
       label: "Template workspace",
       icon: Layers,
       run: () => onNavigate("template"),
+    },
+    {
+      label: "Pinora CLI management",
+      icon: Terminal,
+      run: () => onNavigate("cli"),
     },
     {
       label: "Settings & tools",

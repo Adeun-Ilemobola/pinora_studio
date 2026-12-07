@@ -5,6 +5,7 @@ import { useShortcuts } from "@/app/navigation/useShortcuts";
 import { ErrorBox } from "@/components/common";
 import { ActivityDock } from "@/pages/activity/ActivityDock";
 import { ActivityPage } from "@/pages/activity/ActivityPage";
+import { CliPage } from "@/pages/cli/CliPage";
 import { CreateProjectDialog } from "@/pages/projects/CreateProjectDialog";
 import { PortfolioPage } from "@/pages/projects/PortfolioPage";
 import { ProjectWorkspacePage } from "@/pages/projects/workspace/ProjectWorkspacePage";
@@ -195,6 +196,13 @@ export function AppShell() {
 
           {route === "settings" ? (
             <SettingsPage />
+          ) : route === "cli" ? (
+            <CliPage
+              onConfigureExecutable={() => navigate("settings")}
+              onOpenRepository={openRepository}
+              onOpenTemplate={() => navigate("template")}
+              onOpenProject={openProject}
+            />
           ) : route === "template" ? (
             <TemplatePage onOpenRepository={openRepository} />
           ) : route === "repositories" ? (

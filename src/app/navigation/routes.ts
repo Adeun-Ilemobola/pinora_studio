@@ -6,6 +6,7 @@ import {
   Layers,
   Settings2,
   Star,
+  Terminal,
 } from "lucide-react";
 
 export type StudioRoute =
@@ -16,6 +17,7 @@ export type StudioRoute =
   | "repositories"
   | "repository"
   | "template"
+  | "cli"
   | "settings"
   | "group";
 
@@ -76,6 +78,14 @@ export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
     icon: Layers,
     shortcutKey: "5",
     shortcutHint: "Ctrl+5",
+  },
+  {
+    route: "cli",
+    label: "CLI",
+    breadcrumb: "Pinora CLI",
+    icon: Terminal,
+    shortcutKey: "6",
+    shortcutHint: "Ctrl+6",
   },
 ];
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useTheme } from "@/theme/useTheme";
+import { CliProvider } from "./CliContext";
 import { OperationsProvider } from "./OperationsContext";
 import { RepositoriesProvider } from "./RepositoriesContext";
 import { TemplateProvider } from "./TemplateContext";
@@ -17,7 +18,9 @@ export function StudioProviders({ children }: { children: ReactNode }) {
       <ThemeSynchronizer />
       <OperationsProvider>
         <RepositoriesProvider>
-          <TemplateProvider>{children}</TemplateProvider>
+          <TemplateProvider>
+            <CliProvider>{children}</CliProvider>
+          </TemplateProvider>
         </RepositoriesProvider>
       </OperationsProvider>
     </WorkspaceProvider>

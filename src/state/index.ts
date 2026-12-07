@@ -1,4 +1,9 @@
 export {
+  CliProvider,
+  useCli,
+  type CliContextValue,
+} from "./CliContext";
+export {
   OperationsProvider,
   useOperations,
   useRunnerStatus,

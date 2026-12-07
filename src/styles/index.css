@@ -11,5 +11,6 @@
 @import "./settings.css";
 @import "./repositories.css";
 @import "./template.css";
+@import "./cli.css";
 @import "./dialogs.css";
 @import "./responsive.css";
