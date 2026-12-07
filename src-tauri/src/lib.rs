@@ -1,3 +1,4 @@
+pub mod cli_models;
 pub mod commands;
 pub mod config;
 pub mod error;
@@ -8,7 +9,9 @@ pub mod store;
 pub mod template_models;
 
 use config::RuntimeCapabilities;
-use services::{jobs::Jobs, repositories::RepositoryManager, template::TemplateManager};
+use services::{
+    cli::CliManager, jobs::Jobs, repositories::RepositoryManager, template::TemplateManager,
+};
 use std::{path::PathBuf, sync::Arc};
 use store::Store;
 use tauri::Manager;
@@ -18,6 +21,7 @@ pub struct Backend {
     pub jobs: Arc<Jobs>,
     pub repositories: Arc<RepositoryManager>,
     pub template: Arc<TemplateManager>,
+    pub cli: Arc<CliManager>,
     pub capabilities: RuntimeCapabilities,
 }
 
@@ -40,6 +44,7 @@ pub fn run() {
                 jobs: Arc::new(Jobs::default()),
                 repositories: Arc::new(RepositoryManager::default()),
                 template: Arc::new(TemplateManager::default()),
+                cli: Arc::new(CliManager::default()),
                 capabilities: RuntimeCapabilities::current(),
             });
             Ok(())
@@ -70,6 +75,8 @@ pub fn run() {
             commands::repositories::open_repository_url,
             commands::template::inspect_template_workspace,
             commands::template::open_template_path,
+            commands::cli::inspect_cli_workspace,
+            commands::cli::open_cli_path,
         ])
         .build(tauri::generate_context!())
         .expect("Could not initialize Pinora Studio")

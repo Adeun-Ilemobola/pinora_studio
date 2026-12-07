@@ -1,3 +1,4 @@
+pub mod cli;
 pub mod operations;
 pub mod repositories;
 pub mod template;

@@ -1,3 +1,4 @@
+pub mod cli;
 pub mod discovery;
 pub mod git;
 pub mod github;

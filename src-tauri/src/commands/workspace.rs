@@ -35,6 +35,7 @@ pub async fn save_settings(
     tauri::async_runtime::spawn_blocking(move || workspace::save_settings(&store, &jobs, settings))
         .await
         .map_err(|e| StudioError::internal("Settings save task failed to join").with_detail(e))??;
+    state.cli.invalidate();
     emit_workspace_changed(&app, WorkspaceChangeReason::SettingsSaved, None);
     Ok(())
 }

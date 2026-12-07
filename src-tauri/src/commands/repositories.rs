@@ -51,6 +51,7 @@ pub async fn save_repository_path(
     let store = state.store.clone();
     let repos = state.repositories.clone();
     let is_template = repo_id == crate::services::template::TEMPLATE_REPO_ID;
+    let is_cli = repo_id == crate::services::cli::CLI_REPO_ID;
     let snapshot = tauri::async_runtime::spawn_blocking(move || {
         repos.save_repository_path(&store, &repo_id, local_path)
     })
@@ -59,6 +60,9 @@ pub async fn save_repository_path(
 
     if is_template {
         state.template.invalidate();
+        state.cli.invalidate();
+    } else if is_cli {
+        state.cli.invalidate();
     }
 
     let _ = app.emit(
