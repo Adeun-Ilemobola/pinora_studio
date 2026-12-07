@@ -64,7 +64,7 @@ export function StudioOverview({
               <Cpu size={16} />
               <h2>Running application</h2>
             </div>
-            <span className="badge accent">v{build.version}</span>
+            <span className="repo-pill tone-accent">v{build.version}</span>
           </header>
           <p className="muted studio-card-lead">
             Compile-time metadata embedded inside this executing binary.
@@ -119,7 +119,7 @@ export function StudioOverview({
               <FolderGit2 size={16} />
               <h2>Local source checkout</h2>
             </div>
-            <span className={`badge ${versionBadge.tone}`}>
+            <span className={`repo-pill tone-${versionBadge.tone}`}>
               {versionBadge.label}
             </span>
           </header>
@@ -185,7 +185,7 @@ export function StudioOverview({
               <h2>Remote GitHub &amp; releases</h2>
             </div>
             <span
-              className={`badge ${
+              className={`repo-pill tone-${
                 releases.remote_status === "available"
                   ? "ok"
                   : releases.remote_status === "not_checked"
@@ -274,7 +274,7 @@ export function StudioOverview({
                     <strong>{item.name}</strong>
                     <p className="muted">{item.summary}</p>
                   </div>
-                  <span className={`badge ${badge.tone}`}>{badge.label}</span>
+                  <span className={`repo-pill tone-${badge.tone}`}>{badge.label}</span>
                 </li>
               );
             })}
@@ -297,7 +297,7 @@ export function StudioOverview({
           </header>
 
           <div className="studio-inline-status">
-            <span className={`badge ${migrationBadge.tone}`}>
+            <span className={`repo-pill tone-${migrationBadge.tone}`}>
               {migrationBadge.label}
             </span>
             <span className="muted">{storage.migration.detail}</span>
@@ -326,7 +326,7 @@ export function StudioOverview({
                       </div>
                       <p className="muted">{diag.detail}</p>
                     </div>
-                    <span className={`badge ${badge.tone}`}>{badge.label}</span>
+                    <span className={`repo-pill tone-${badge.tone}`}>{badge.label}</span>
                   </li>
                 );
               })}

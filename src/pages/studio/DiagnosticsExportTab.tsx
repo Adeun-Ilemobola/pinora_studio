@@ -123,7 +123,7 @@ export function DiagnosticsExportTab({
                     </div>
                     <p className="muted">{item.detail}</p>
                   </div>
-                  <span className={`badge ${badge.tone}`}>{badge.label}</span>
+                  <span className={`repo-pill tone-${badge.tone}`}>{badge.label}</span>
                 </li>
               );
             })}
@@ -138,7 +138,7 @@ export function DiagnosticsExportTab({
             <h2>Export redacted diagnostic report</h2>
           </div>
           {preview && (
-            <span className="badge muted">
+            <span className="repo-pill tone-muted">
               {preview.format.toUpperCase()} · {formatBytes(preview.byte_length)}
             </span>
           )}
@@ -152,7 +152,7 @@ export function DiagnosticsExportTab({
           <div className="studio-format-toggle" role="group" aria-label="Export format">
             <button
               type="button"
-              className={format === "markdown" ? "btn primary" : "btn ghost"}
+              className={format === "markdown" ? "active" : ""}
               aria-pressed={format === "markdown"}
               onClick={() => setFormat("markdown")}
             >
@@ -160,7 +160,7 @@ export function DiagnosticsExportTab({
             </button>
             <button
               type="button"
-              className={format === "json" ? "btn primary" : "btn ghost"}
+              className={format === "json" ? "active" : ""}
               aria-pressed={format === "json"}
               onClick={() => setFormat("json")}
             >

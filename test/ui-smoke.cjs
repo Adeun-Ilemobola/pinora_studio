@@ -1821,8 +1821,207 @@ async function syntheticStudioFixture() {
           errors,
         };
       }
-      if (cmd === "open_project_subpath" || cmd === "open_project_remote_url") {
+      if (cmd === "open_project_subpath" || cmd === "open_project_remote_url" || cmd === "open_studio_path") {
         return;
+      }
+      if (cmd === "inspect_studio_info") {
+        state.studioInfoCalls = (state.studioInfoCalls || 0) + 1;
+        const remoteChecked = Boolean(args && args.includeRemote);
+        const studioRepo = (await window.__TAURI_INTERNALS__.invoke("refresh_repository", {
+          repoId: "pinora_studio",
+        }));
+        return {
+          inspected_at: Date.now(),
+          build: {
+            app_name: "Pinora Studio",
+            version: "0.1.0",
+            identifier: "com.adeun.pinora-studio",
+            git_sha: "462605c3b9080a1e9f7658ce791813cf268a2539",
+            git_short_sha: "462605c",
+            git_branch: "feature/studio-modernization",
+            git_dirty: "false",
+            build_timestamp: "2026-12-06T20:00:00Z",
+            build_timestamp_source: "source_date_epoch",
+            profile: "release",
+            target: "x86_64-pc-windows-msvc",
+            target_os: "windows",
+            target_arch: "x86_64",
+            rustc_version: "rustc 1.93.0",
+          },
+          versions: {
+            running_version: "0.1.0",
+            package_json_version: "0.1.0",
+            cargo_toml_version: "0.1.0",
+            tauri_conf_version: "0.1.0",
+            source_available: true,
+            source_aligned: true,
+            running_matches_source_version: true,
+            running_matches_source_commit: true,
+            comparison_status: "aligned",
+            comparison_detail: "Running binary v0.1.0 matches local source checkout (462605c).",
+          },
+          studio_repo: studioRepo,
+          releases: {
+            remote_status: remoteChecked ? "available" : "not_checked",
+            remote_default_branch: remoteChecked ? "main" : null,
+            remote_head_sha: remoteChecked ? "94631d5" : null,
+            latest_stable_release: null,
+            latest_prerelease: null,
+            releases: [],
+            tags: remoteChecked
+              ? [
+                  {
+                    name: "v0.1.0-dev",
+                    sha: "462605c3b9080a1e9f7658ce791813cf268a2539",
+                    short_sha: "462605c",
+                    source: "remote",
+                    date: "2026-12-06T12:00:00Z",
+                    message: "Development tag (not a published release)",
+                  },
+                ]
+              : [],
+            note: remoteChecked
+              ? "GitHub checked: no published releases yet; 1 Git tag found (tags alone are not treated as updates)."
+              : "Remote GitHub releases have not been checked yet. Use Check GitHub to query on demand.",
+          },
+          health: [
+            {
+              id: "studio_app",
+              name: "Pinora Studio Application",
+              category: "application",
+              status: "healthy",
+              summary: "v0.1.0 · com.adeun.pinora-studio",
+              detail: "Running binary matches local source checkout.",
+              cached: false,
+            },
+            {
+              id: "studio_storage",
+              name: "Studio Persistence & Migration",
+              category: "storage",
+              status: "healthy",
+              summary: "store valid (schema v1) · migrated safely",
+              detail: "Legacy studio.json copied atomically; original preserved.",
+              cached: false,
+            },
+            {
+              id: "studio_repo",
+              name: "Pinora Studio Repository",
+              category: "repository",
+              status: "healthy",
+              summary: "Branch feature/studio-modernization (clean)",
+              detail: "Local checkout available and verified.",
+              cached: true,
+            },
+            {
+              id: "template_workspace",
+              name: "Pinora Template Workspace",
+              category: "template",
+              status: "not_inspected",
+              summary: "Not inspected yet",
+              detail: "Open Template workspace to populate cached diagnostics.",
+              cached: false,
+            },
+            {
+              id: "cli_subsystem",
+              name: "Pinora CLI Subsystem",
+              category: "cli",
+              status: "warning",
+              summary: "Installed CLI incompatible with modern Pinora contract",
+              detail: "Legacy binary detected; modern source exists in sibling pinora_cli checkout.",
+              cached: true,
+            },
+            {
+              id: "projects_workspace",
+              name: "Projects & Registries",
+              category: "projects",
+              status: "healthy",
+              summary: "2 projects loaded across modern and legacy registries",
+              detail: "Dual-registry inspection healthy.",
+              cached: false,
+            },
+          ],
+          storage: {
+            app_data_dir: "C:/Users/Test/AppData/Roaming/com.adeun.pinora-studio",
+            active_store_path: "C:/Users/Test/AppData/Roaming/com.adeun.pinora-studio/studio.json",
+            legacy_data_dir: "C:/Users/Test/AppData/Roaming/com.adeun.pinora_studio",
+            pinora_studio_home_override: false,
+            schema_version: 1,
+            store_status: "valid",
+            store_size_bytes: 3420,
+            backup_path: "C:/Users/Test/AppData/Roaming/com.adeun.pinora-studio/studio.json.bak",
+            backup_exists: true,
+            store_lock_present: false,
+            runner_lock_present: false,
+            log_dir: "C:/Users/Test/AppData/Local/com.adeun.pinora-studio/logs",
+            migration: {
+              status: "migrated",
+              legacy_dir: "C:/Users/Test/AppData/Roaming/com.adeun.pinora_studio",
+              target_dir: "C:/Users/Test/AppData/Roaming/com.adeun.pinora-studio",
+              detail: "Copied studio.json atomically from legacy com.adeun.pinora_studio; legacy folder preserved untouched.",
+              requires_user_action: false,
+              backup_copied: true,
+            },
+            cache_summary: [
+              "Repositories cache: 3 repositories warm",
+              "CLI inspection cache: 1 snapshot warm",
+            ],
+            diagnostics: [],
+          },
+          diagnostics: [
+            {
+              id: "diag:cli-legacy",
+              severity: "warning",
+              category: "cli",
+              title: "Installed CLI executable is pre-contract",
+              detail: "Detected legacy pinora executable; configure a modern build in Settings to enable composable scaffolding.",
+            },
+          ],
+          capabilities: state.capabilities,
+        };
+      }
+      if (cmd === "preview_diagnostic_report") {
+        state.studioPreviewCalls = (state.studioPreviewCalls || 0) + 1;
+        const fmt = args.format === "json" ? "json" : "markdown";
+        const includePaths = Boolean(args.includeLocalPaths);
+        const storeDisplay = includePaths
+          ? "C:/Users/Test/AppData/Roaming/com.adeun.pinora-studio/studio.json"
+          : "<HOME>/AppData/Roaming/com.adeun.pinora-studio/studio.json";
+        const content =
+          fmt === "json"
+            ? JSON.stringify(
+                {
+                  app: "Pinora Studio",
+                  version: "0.1.0",
+                  identifier: "com.adeun.pinora-studio",
+                  include_local_paths: includePaths,
+                  store_path: storeDisplay,
+                },
+                null,
+                2
+              )
+            : `# Pinora Studio Diagnostic Report\n\n- Application: Pinora Studio v0.1.0\n- Identifier: com.adeun.pinora-studio\n- Store: ${storeDisplay}\n`;
+        return {
+          format: fmt,
+          include_local_paths: includePaths,
+          redaction_notes: [
+            includePaths
+              ? "Local filesystem paths included by explicit user opt-in."
+              : "User home directory paths replaced with <HOME>.",
+            "GitHub tokens, bearer strings, and credentials are always scrubbed.",
+          ],
+          excluded_categories: [
+            "GitHub personal access tokens & auth headers",
+            "Host environment variables",
+            "User project notes, tasks, and custom workspace files",
+          ],
+          content,
+          byte_length: content.length,
+        };
+      }
+      if (cmd === "export_diagnostic_report") {
+        return args.format === "json"
+          ? "C:/test/exports/pinora-studio-diagnostics.json"
+          : "C:/test/exports/pinora-studio-diagnostics.md";
       }
       if (cmd === "stop_operation") {
         const op = state.runs.find(item => item.id === args.id);
@@ -2620,6 +2819,96 @@ async function main() {
       document.documentElement.classList.contains("dark")
     );
     assertions += 2;
+
+    // 10d. Studio Self-Management workspace (Ctrl+7): verify 0 eager startup calls, all 6 tabs, redacted export, light/dark & 1280/800 viewports.
+    const eagerStudioCalls = await page.evaluate(
+      () => __TEST.state.studioInfoCalls || 0
+    );
+    assert.equal(
+      eagerStudioCalls,
+      0,
+      "Studio info workspace must be lazy-loaded, not invoked on startup"
+    );
+    assertions += 1;
+
+    await page.keyboard.press("Control+7");
+    await page
+      .getByRole("heading", { name: "Pinora Studio.", exact: true })
+      .waitFor();
+    await page.getByText("com.adeun.pinora-studio").first().waitFor();
+    await page.getByRole("heading", { name: "Running application", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Local source checkout", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Remote GitHub & releases", exact: true }).waitFor();
+    await assertFitsViewport();
+    await shot("studio-dark-1440");
+    assertions += 3;
+
+    await page.getByRole("tab", { name: "Build & Versions", exact: true }).click();
+    await page.getByRole("heading", { name: "Embedded build metadata", exact: true }).waitFor();
+    await page.getByText("source_date_epoch", { exact: true }).waitFor();
+    await shot("studio-build-dark-1440");
+    assertions += 1;
+
+    await page.getByRole("tab", { name: /^Ecosystem Health/ }).click();
+    await page.getByText("Not inspected yet").first().waitFor();
+    await shot("studio-health-dark-1440");
+    assertions += 1;
+
+    await page.getByRole("tab", { name: "Storage & Migration", exact: true }).click();
+    await page.getByText("Migrated safely", { exact: true }).waitFor();
+    await page.getByText("com.adeun.pinora_studio").first().waitFor();
+    await shot("studio-storage-dark-1440");
+    assertions += 1;
+
+    await page.getByRole("tab", { name: /^Diagnostics & Export/ }).click();
+    await page.getByRole("heading", { name: "Export redacted diagnostic report", exact: true }).waitFor();
+    await page.getByLabel("Diagnostic report preview").waitFor();
+    const mdPreview = await page.getByLabel("Diagnostic report preview").textContent();
+    assert.ok(mdPreview.includes("<HOME>"), "Default diagnostic export preview must redact home paths");
+    await page.getByRole("button", { name: "JSON (.json)", exact: true }).click();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[aria-label="Diagnostic report preview"]');
+      return el && el.textContent && el.textContent.includes('"identifier": "com.adeun.pinora-studio"');
+    });
+    await page.getByRole("button", { name: "Save export…", exact: true }).click();
+    await page.getByText(/Saved diagnostic report to .*pinora-studio-diagnostics\.json/).waitFor();
+    await shot("studio-export-dark-1440");
+    assertions += 3;
+
+    await page.getByRole("tab", { name: "Releases", exact: true }).click();
+    await page.getByRole("button", { name: "Check GitHub releases & tags", exact: true }).click();
+    await page.getByText("v0.1.0-dev", { exact: true }).waitFor();
+    assertions += 1;
+
+    // Responsive 1280x800, 800x600 and Paper light theme checks on Studio workspace.
+    await page.getByRole("tab", { name: "Overview", exact: true }).click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await assertFitsViewport();
+    await shot("studio-dark-1280");
+    await page.setViewportSize({ width: 800, height: 600 });
+    await assertFitsViewport();
+    await shot("studio-dark-800");
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Paper", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains("dark")
+    );
+    await page.keyboard.press("Control+7");
+    await page
+      .getByRole("heading", { name: "Pinora Studio.", exact: true })
+      .waitFor();
+    await assertFitsViewport();
+    await shot("studio-light-1440");
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Graphite", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page.waitForFunction(() =>
+      document.documentElement.classList.contains("dark")
+    );
+    assertions += 3;
 
     await page.keyboard.press("Control+,");
     await page

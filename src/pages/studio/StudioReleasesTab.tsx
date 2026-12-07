@@ -27,7 +27,7 @@ export function StudioReleasesTab({
             <h2>Release &amp; version status</h2>
           </div>
           <span
-            className={`badge ${
+            className={`repo-pill tone-${
               releases.remote_status === "available"
                 ? "ok"
                 : releases.remote_status === "not_checked"
@@ -91,9 +91,9 @@ export function StudioReleasesTab({
                     <strong>{rel.name || rel.tag_name}</strong>
                     <span className="mono muted">{rel.tag_name}</span>
                     {rel.prerelease && (
-                      <span className="badge warn">prerelease</span>
+                      <span className="repo-pill tone-warn">prerelease</span>
                     )}
-                    {rel.draft && <span className="badge muted">draft</span>}
+                    {rel.draft && <span className="repo-pill tone-muted">draft</span>}
                   </div>
                   {rel.published_at && (
                     <p className="muted">Published {rel.published_at}</p>
@@ -140,7 +140,7 @@ export function StudioReleasesTab({
                     {tag.message ? ` · ${tag.message}` : ""}
                   </p>
                 </div>
-                <span className="badge muted">{tag.source}</span>
+                <span className="repo-pill tone-muted">{tag.source}</span>
               </li>
             ))}
           </ul>

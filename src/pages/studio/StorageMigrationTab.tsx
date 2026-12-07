@@ -38,7 +38,7 @@ export function StorageMigrationTab({
             <HardDrive size={16} />
             <h2>Application storage (read-only view)</h2>
           </div>
-          <span className={`badge ${storeBadge.tone}`}>{storeBadge.label}</span>
+          <span className={`repo-pill tone-${storeBadge.tone}`}>{storeBadge.label}</span>
         </header>
         <p className="muted">
           Safe visibility into Pinora Studio persistence, atomic backup files, and concurrency locks. Studio never resets or deletes user data silently.
@@ -138,7 +138,7 @@ export function StorageMigrationTab({
             <ShieldAlert size={16} />
             <h2>Identifier migration status</h2>
           </div>
-          <span className={`badge ${migrationBadge.tone}`}>
+          <span className={`repo-pill tone-${migrationBadge.tone}`}>
             {migrationBadge.label}
           </span>
         </header>

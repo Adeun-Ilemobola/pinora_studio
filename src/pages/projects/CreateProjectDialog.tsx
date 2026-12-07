@@ -70,7 +70,7 @@ export function CreateProjectDialog({
   const effectiveTemplate =
     template || workspace?.store.settings.template_path || "";
 
-  const wasOpenRef = useRef(open);
+  const wasOpenRef = useRef(false);
   const previewSeqRef = useRef(0);
 
   const resetForNextProject = () => {
@@ -113,9 +113,14 @@ export function CreateProjectDialog({
     if (!open || active) {
       return;
     }
+    if (!name.trim() && !parent.trim()) {
+      setPreview(null);
+      setPreviewLoading(false);
+      return;
+    }
+    setPreviewLoading(true);
     const timer = window.setTimeout(() => {
       const seq = ++previewSeqRef.current;
-      setPreviewLoading(true);
       void projectsBridge
         .previewCreation({
           name: name.trim(),
@@ -200,7 +205,13 @@ export function CreateProjectDialog({
       setError("Choose a local template directory.");
       return;
     }
-    if (preview && !preview.valid && preview.errors.length > 0) {
+    if (
+      !previewLoading &&
+      preview &&
+      preview.project_name === name.trim() &&
+      !preview.valid &&
+      preview.errors.length > 0
+    ) {
       setError(preview.errors[0]);
       return;
     }

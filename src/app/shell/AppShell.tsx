@@ -103,7 +103,13 @@ export function AppShell() {
   const [selectedGroup, setSelectedGroup] = useState("");
   const [selectedRunId, setSelectedRunId] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [createMounted, setCreateMounted] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+
+  const openCreateDialog = useCallback(() => {
+    setCreateMounted(true);
+    setCreateOpen(true);
+  }, []);
   const [actionError, setActionError] = useState("");
   const mainRef = useRef<HTMLElement>(null);
 
@@ -202,7 +208,7 @@ export function AppShell() {
         onNavigate={navigate}
         onSelectGroup={selectGroup}
         onOpenCommand={() => setCommandOpen(true)}
-        onOpenCreate={() => setCreateOpen(true)}
+        onOpenCreate={openCreateDialog}
       />
 
       <div className="main-shell">
@@ -278,7 +284,7 @@ export function AppShell() {
               ) : (
                 <PortfolioPage
                   onProject={openProject}
-                  onCreate={() => setCreateOpen(true)}
+                  onCreate={openCreateDialog}
                   onImport={() => void importProject()}
                   favoriteOnly={route === "favorites"}
                   group={route === "group" ? selectedGroup : ""}
@@ -291,7 +297,7 @@ export function AppShell() {
         <ActivityDock onClick={() => navigate("activity")} />
       </div>
 
-      {createOpen && (
+      {createMounted && (
         <Suspense fallback={null}>
           <CreateProjectDialog
             open={createOpen}
@@ -308,7 +314,7 @@ export function AppShell() {
         projects={projects}
         onNavigate={navigate}
         onOpenProject={openProject}
-        onOpenCreate={() => setCreateOpen(true)}
+        onOpenCreate={openCreateDialog}
         onImportProject={() => void importProject()}
       />
     </div>

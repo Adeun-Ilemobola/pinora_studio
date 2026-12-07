@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { StudioRoute } from "@/app/navigation/routes";
-import { CountPill, ErrorBox, PageHeader } from "@/components/common";
+import { ErrorBox, PageHeader } from "@/components/common";
 import { repositoriesBridge } from "@/services/repositories";
 import { studioBridge, type StudioPathScope } from "@/services/studio";
 import { useStudioInfo, useWorkspaceState } from "@/state";
@@ -171,7 +171,7 @@ export function StudioPage({
               type="button"
               role="tab"
               aria-selected={tab === "overview"}
-              className={tab === "overview" ? "tab active" : "tab"}
+              className={tab === "overview" ? "active" : ""}
               onClick={() => setTab("overview")}
             >
               <Info size={14} />
@@ -181,7 +181,7 @@ export function StudioPage({
               type="button"
               role="tab"
               aria-selected={tab === "build"}
-              className={tab === "build" ? "tab active" : "tab"}
+              className={tab === "build" ? "active" : ""}
               onClick={() => setTab("build")}
             >
               <Cpu size={14} />
@@ -191,18 +191,17 @@ export function StudioPage({
               type="button"
               role="tab"
               aria-selected={tab === "health"}
-              className={tab === "health" ? "tab active" : "tab"}
+              className={tab === "health" ? "active" : ""}
               onClick={() => setTab("health")}
             >
               <HeartPulse size={14} />
-              <span>Ecosystem Health</span>
-              <CountPill value={snapshot.health.length} label="subsystems" />
+              <span>Ecosystem Health ({snapshot.health.length})</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === "storage"}
-              className={tab === "storage" ? "tab active" : "tab"}
+              className={tab === "storage" ? "active" : ""}
               onClick={() => setTab("storage")}
             >
               <HardDrive size={14} />
@@ -212,20 +211,20 @@ export function StudioPage({
               type="button"
               role="tab"
               aria-selected={tab === "diagnostics"}
-              className={tab === "diagnostics" ? "tab active" : "tab"}
+              className={tab === "diagnostics" ? "active" : ""}
               onClick={() => setTab("diagnostics")}
             >
               <FileText size={14} />
-              <span>Diagnostics &amp; Export</span>
-              {warningCount > 0 && (
-                <CountPill value={warningCount} label="warnings" />
-              )}
+              <span>
+                Diagnostics &amp; Export
+                {warningCount > 0 ? ` (${warningCount})` : ""}
+              </span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === "releases"}
-              className={tab === "releases" ? "tab active" : "tab"}
+              className={tab === "releases" ? "active" : ""}
               onClick={() => setTab("releases")}
             >
               <Cloud size={14} />

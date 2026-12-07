@@ -71,8 +71,8 @@ export function EcosystemHealthTab({
                   <span className="studio-meta-label">{item.category}</span>
                 </div>
                 <div className="studio-badge-cluster">
-                  <span className={`badge ${badge.tone}`}>{badge.label}</span>
-                  <span className="badge muted">
+                  <span className={`repo-pill tone-${badge.tone}`}>{badge.label}</span>
+                  <span className="repo-pill tone-muted">
                     {item.cached ? "cached" : "live"}
                   </span>
                 </div>

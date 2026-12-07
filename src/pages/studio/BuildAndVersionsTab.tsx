@@ -47,7 +47,7 @@ export function BuildAndVersionsTab({ snapshot }: BuildAndVersionsTabProps) {
             <Cpu size={16} />
             <h2>Embedded build metadata</h2>
           </div>
-          <span className="badge accent">{build.profile}</span>
+          <span className="repo-pill tone-accent">{build.profile}</span>
         </header>
         <p className="muted">
           Captured deterministically at compile time by <code>src-tauri/build.rs</code>. Contains no personal paths, tokens, or unrelated host environment variables.
@@ -122,7 +122,7 @@ export function BuildAndVersionsTab({ snapshot }: BuildAndVersionsTabProps) {
             <GitCommitHorizontal size={16} />
             <h2>Running build vs local source alignment</h2>
           </div>
-          <span className={`badge ${comparison.tone}`}>{comparison.label}</span>
+          <span className={`repo-pill tone-${comparison.tone}`}>{comparison.label}</span>
         </header>
         <p className="muted">{versions.comparison_detail}</p>
 
@@ -137,7 +137,7 @@ export function BuildAndVersionsTab({ snapshot }: BuildAndVersionsTabProps) {
                 <span className="mono">{row.value}</span>
                 {versions.source_available && (
                   <span
-                    className={`badge ${row.matches ? "ok" : "warn"}`}
+                    className={`repo-pill tone-${row.matches ? "ok" : "warn"}`}
                   >
                     {row.matches ? "Matches running" : "Differs"}
                   </span>

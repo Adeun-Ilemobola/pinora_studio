@@ -172,7 +172,10 @@
   }
   .main-nav button,.collection-nav button,.settings-nav {
     flex: none;
-    min-height: 38px;
+    min-height: 36px;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 12.5px;
     white-space: nowrap;
   }
   .main-nav button:focus-visible,.collection-nav button:focus-visible,.settings-nav:focus-visible,.brand:focus-visible {
