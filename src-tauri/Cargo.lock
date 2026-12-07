@@ -2520,6 +2520,7 @@ dependencies = [
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-dialog",
  "tauri-plugin-log",
+ "toml 0.8.2",
  "ureq",
  "uuid",
  "windows-sys 0.61.2",

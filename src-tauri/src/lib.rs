@@ -5,6 +5,7 @@ pub mod models;
 pub mod repo_models;
 pub mod services;
 pub mod store;
+pub mod template_models;
 
 use config::RuntimeCapabilities;
 use services::{jobs::Jobs, repositories::RepositoryManager};
