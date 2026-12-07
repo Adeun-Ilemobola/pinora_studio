@@ -652,3 +652,127 @@ fn github_client_and_repository_manager_cover_caching_stale_rate_limit_sync_and_
     assert!(cleared.configured_local_path.is_none());
     assert_eq!(cleared.local.status, "not_configured");
 }
+
+#[test]
+#[ignore = "live read-only check against local sibling checkouts and public GitHub API; run with --ignored --nocapture"]
+fn live_readonly_ecosystem_verification() {
+    use std::time::Instant;
+
+    let ws = TempWorkspace::new("live_readonly");
+    let store = ws.store();
+    let mgr = RepositoryManager::default();
+
+    let t0 = Instant::now();
+    let local_snaps = mgr.list_repositories(&store, false, false).unwrap();
+    let local_ms = t0.elapsed().as_millis();
+    println!("LOCAL_ONLY_MS={local_ms}");
+    assert_eq!(local_snaps.len(), 3);
+    for s in &local_snaps {
+        println!(
+            "LOCAL id={} source={} path={:?} status={} branch={:?} head={:?} clean={} dirty_total={} manifest={:?}({:?})",
+            s.id,
+            s.local_path_source,
+            s.resolved_local_path,
+            s.local.status,
+            s.local.active_branch,
+            s.local.head_commit.as_ref().map(|c| c.short_sha.as_str()),
+            s.local.working_tree.clean,
+            s.local.working_tree.total,
+            s.local.manifest_version,
+            s.local.manifest_source
+        );
+    }
+
+    let t1 = Instant::now();
+    let remote_snaps = mgr.list_repositories(&store, true, true).unwrap();
+    let remote_ms = t1.elapsed().as_millis();
+    println!("INITIAL_REMOTE_MS={remote_ms}");
+    let mut initial_observed = Vec::new();
+    for s in &remote_snaps {
+        initial_observed.push((s.id.clone(), s.remote.observed_at));
+        println!(
+            "REMOTE id={} remote_status={} default_branch={:?} branches={} tags={} sync={} ahead={:?} behind={:?} rate_limit={:?} detail={}",
+            s.id,
+            s.remote.status,
+            s.remote.default_branch,
+            s.remote.branches.len(),
+            s.remote.tags.len(),
+            s.sync.state,
+            s.sync.ahead,
+            s.sync.behind,
+            s.remote.rate_limit.as_ref().map(|r| (r.remaining, r.limit, r.authenticated)),
+            s.sync.detail
+        );
+    }
+
+    let t2 = Instant::now();
+    let cached_snaps = mgr.list_repositories(&store, true, false).unwrap();
+    let cached_ms = t2.elapsed().as_millis();
+    println!("CACHED_LOAD_MS={cached_ms}");
+    for (s, (id, obs)) in cached_snaps.iter().zip(initial_observed.iter()) {
+        assert_eq!(&s.id, id);
+        if s.remote.status == "ok" {
+            assert_eq!(
+                s.remote.observed_at, *obs,
+                "expected cached remote timestamp for {id} with zero extra HTTP requests"
+            );
+        }
+    }
+
+    // Exercise lazy detail endpoints on pinora_studio only (polite to public rate limit).
+    let t_hist = Instant::now();
+    let hist = mgr
+        .load_history(&store, "pinora_studio", "local", None, 1, 10)
+        .unwrap();
+    println!(
+        "LAZY_LOCAL_HISTORY_MS={} items={} has_more={}",
+        t_hist.elapsed().as_millis(),
+        hist.items.len(),
+        hist.has_more
+    );
+    if let Some(first) = hist.items.first() {
+        let t_det = Instant::now();
+        let det = mgr
+            .load_commit_detail(&store, "pinora_studio", "local", &first.sha, false)
+            .unwrap();
+        println!(
+            "LAZY_COMMIT_DETAIL_MS={} sha={} files={}",
+            t_det.elapsed().as_millis(),
+            det.short_sha,
+            det.files_changed
+        );
+    }
+
+    let t_act = Instant::now();
+    let acts = mgr.load_actions("pinora_studio", 1, false).unwrap();
+    println!(
+        "LAZY_ACTIONS_MS={} status={} items={}",
+        t_act.elapsed().as_millis(),
+        acts.status,
+        acts.items.len()
+    );
+
+    let t_rel = Instant::now();
+    let rels = mgr
+        .load_releases(&store, "pinora_studio", 1, false)
+        .unwrap();
+    println!(
+        "LAZY_RELEASES_MS={} status={} releases={} remote_tags={} local_tags={} manifest={:?}",
+        t_rel.elapsed().as_millis(),
+        rels.status,
+        rels.releases.len(),
+        rels.remote_tags.len(),
+        rels.local_tags.len(),
+        rels.manifest_version
+    );
+
+    let t_col = Instant::now();
+    let collab = mgr.load_collaboration("pinora_studio", 1, false).unwrap();
+    println!(
+        "LAZY_COLLAB_MS={} status={} issues={} prs={}",
+        t_col.elapsed().as_millis(),
+        collab.status,
+        collab.issues.len(),
+        collab.pull_requests.len()
+    );
+}
