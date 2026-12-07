@@ -1,13 +1,16 @@
 import { TerminalSquare } from "lucide-react";
 import { StatusBadge } from "@/components/common";
-import { duration, isActive, type Operation } from "@/services/schemas";
+import { duration, isActive } from "@/services/schemas";
+import { useOperations } from "@/state";
 
 export interface ActivityDockProps {
-  operation?: Operation;
   onClick: () => void;
 }
 
-export function ActivityDock({ operation, onClick }: ActivityDockProps) {
+export function ActivityDock({ onClick }: ActivityDockProps) {
+  const { runs } = useOperations();
+  const operation = runs.find(isActive) ?? runs[0];
+
   return (
     <button
       type="button"

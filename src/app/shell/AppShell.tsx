@@ -9,16 +9,16 @@ import { CreateProjectDialog } from "@/pages/projects/CreateProjectDialog";
 import { PortfolioPage } from "@/pages/projects/PortfolioPage";
 import { ProjectWorkspacePage } from "@/pages/projects/workspace/ProjectWorkspacePage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
-import { useWorkspace } from "@/lib/use-workspace";
 import { bridge } from "@/services/bridge";
-import { isActive } from "@/services/schemas";
-import { useTheme } from "@/theme/useTheme";
+import { useRunnerStatus, useWorkspaceState } from "@/state";
 import { CommandPalette } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
 export function AppShell() {
-  const controller = useWorkspace();
+  const { workspace, error, notice, setNotice, refresh } = useWorkspaceState();
+  const { busy } = useRunnerStatus();
+
   const [route, setRoute] = useState<StudioRoute>("portfolio");
   const [selectedProjectKey, setSelectedProjectKey] = useState("");
   const [selectedGroup, setSelectedGroup] = useState("");
@@ -27,18 +27,17 @@ export function AppShell() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [actionError, setActionError] = useState("");
 
-  useTheme(controller.workspace?.store.settings.theme);
-
-  const projects = controller.workspace?.projects ?? [];
-  const metadata = controller.workspace?.store.metadata ?? {};
+  const projects = workspace?.projects ?? [];
+  const metadata = workspace?.store.metadata ?? {};
   const groups = useMemo(
     () =>
       [...new Set(Object.values(metadata).map(item => item.group).filter(Boolean))].sort(),
     [metadata]
   );
 
-  const currentProject = projects.find(project => project.key === selectedProjectKey);
-  const activeRun = controller.runs.find(isActive);
+  const currentProject = projects.find(
+    project => project.key === selectedProjectKey
+  );
 
   const navigate = useCallback((nextRoute: StudioRoute) => {
     setRoute(nextRoute);
@@ -77,15 +76,18 @@ export function AppShell() {
         return;
       }
       const key = await bridge.import(path);
-      await controller.refresh();
+      await refresh();
       openProject(key);
     } catch (err) {
       setActionError(String(err));
     }
-  }, [controller, openProject]);
+  }, [refresh, openProject]);
 
   useShortcuts({
-    onToggleCommandPalette: useCallback(() => setCommandOpen(open => !open), []),
+    onToggleCommandPalette: useCallback(
+      () => setCommandOpen(open => !open),
+      []
+    ),
     onNavigate: navigate,
   });
 
@@ -101,7 +103,7 @@ export function AppShell() {
         activeGroup={selectedGroup}
         projectCount={projects.length}
         groups={groups}
-        hasActiveRun={Boolean(activeRun)}
+        hasActiveRun={busy}
         onNavigate={navigate}
         onSelectGroup={selectGroup}
         onOpenCommand={() => setCommandOpen(true)}
@@ -111,19 +113,19 @@ export function AppShell() {
       <div className="main-shell">
         <Topbar
           breadcrumb={breadcrumb}
-          onRefresh={() => void controller.refresh()}
+          onRefresh={() => void refresh()}
           onOpenCommand={() => setCommandOpen(true)}
         />
 
         <main id="main-content" className="main-content">
-          {controller.notice && (
+          {notice && (
             <div className="notice" role="status">
-              <span>{controller.notice}</span>
+              <span>{notice}</span>
               <button
                 type="button"
                 className="icon-btn"
                 aria-label="Dismiss notice"
-                onClick={() => controller.setNotice("")}
+                onClick={() => setNotice("")}
               >
                 <X size={15} />
               </button>
@@ -132,19 +134,18 @@ export function AppShell() {
 
           {actionError && <ErrorBox>{actionError}</ErrorBox>}
 
-          {controller.error && (
-            <ErrorBox retry={() => void controller.refresh()}>
+          {error && (
+            <ErrorBox retry={() => void refresh()}>
               <strong>Workspace connection needs attention</strong>
-              <p>{controller.error}</p>
+              <p>{error}</p>
               <p>Your project and Studio data have not been reset.</p>
             </ErrorBox>
           )}
 
           {route === "settings" ? (
-            <SettingsPage controller={controller} />
+            <SettingsPage />
           ) : route === "activity" ? (
             <ActivityPage
-              controller={controller}
               selected={selectedRunId}
               onSelect={setSelectedRunId}
             />
@@ -152,13 +153,11 @@ export function AppShell() {
             <ProjectWorkspacePage
               key={currentProject.key}
               project={currentProject}
-              controller={controller}
               onBack={() => navigate("portfolio")}
               onRun={openRun}
             />
           ) : (
             <PortfolioPage
-              controller={controller}
               onProject={openProject}
               onCreate={() => setCreateOpen(true)}
               onImport={() => void importProject()}
@@ -168,16 +167,12 @@ export function AppShell() {
           )}
         </main>
 
-        <ActivityDock
-          operation={activeRun ?? controller.runs[0]}
-          onClick={() => navigate("activity")}
-        />
+        <ActivityDock onClick={() => navigate("activity")} />
       </div>
 
       <CreateProjectDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        controller={controller}
         onProject={openProject}
         onRun={openRun}
       />

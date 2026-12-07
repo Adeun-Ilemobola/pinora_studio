@@ -7,28 +7,25 @@ import {
   RunProgress,
   StatusBadge,
 } from "@/components/common";
-import type { WorkspaceController } from "@/lib/use-workspace";
 import { bridge } from "@/services/bridge";
 import { duration, isActive } from "@/services/schemas";
+import { useOperations, useWorkspaceState } from "@/state";
 
 export interface ActivityPageProps {
-  controller: WorkspaceController;
   selected: string;
   onSelect: (id: string) => void;
 }
 
-export function ActivityPage({
-  controller,
-  selected,
-  onSelect,
-}: ActivityPageProps) {
+export function ActivityPage({ selected, onSelect }: ActivityPageProps) {
+  const { setNotice } = useWorkspaceState();
+  const { runs, busy, stop, refreshRuns } = useOperations();
+
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [follow, setFollow] = useState(true);
   const logRef = useRef<HTMLDivElement>(null);
 
-  const operation =
-    controller.runs.find(run => run.id === selected) ?? controller.runs[0];
+  const operation = runs.find(run => run.id === selected) ?? runs[0];
   const lastLogSequence =
     operation?.logs[operation.logs.length - 1]?.sequence ?? 0;
 
@@ -42,7 +39,7 @@ export function ActivityPage({
     setError("");
     try {
       await action();
-      await controller.refreshRuns();
+      await refreshRuns();
     } catch (err) {
       setError(String(err));
     }
@@ -51,7 +48,7 @@ export function ActivityPage({
   const handleExportLog = async (operationId: string) => {
     const exportedPath = await bridge.export(operationId);
     if (exportedPath) {
-      controller.setNotice(`Log exported to ${exportedPath}`);
+      setNotice(`Log exported to ${exportedPath}`);
     }
   };
 
@@ -72,8 +69,8 @@ export function ActivityPage({
         description="Real output. Accurate exits. A useful trail for your next move."
         actions={
           <span className="runner-label">
-            <i className={controller.busy ? "busy-dot" : ""} />
-            {controller.busy ? "Runner in use" : "Runner available"} ·
+            <i className={busy ? "busy-dot" : ""} />
+            {busy ? "Runner in use" : "Runner available"} ·
             serialized
           </span>
         }
@@ -92,7 +89,7 @@ export function ActivityPage({
       ) : (
         <div className="activity-layout">
           <aside className="run-list">
-            {controller.runs.map(run => (
+            {runs.map(run => (
               <button
                 type="button"
                 className={operation.id === run.id ? "selected" : ""}
@@ -130,9 +127,7 @@ export function ActivityPage({
                     type="button"
                     className="btn danger"
                     disabled={operation.status === "stopping"}
-                    onClick={() =>
-                      void invokeAction(() => bridge.stop(operation.id))
-                    }
+                    onClick={() => void invokeAction(() => stop(operation.id))}
                   >
                     <Square size={14} />
                     {operation.status === "stopping"

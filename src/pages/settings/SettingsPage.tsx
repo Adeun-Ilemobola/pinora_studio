@@ -10,10 +10,10 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { CopyPath, ErrorBox, PageHeader } from "@/components/common";
-import type { WorkspaceController } from "@/lib/use-workspace";
 import { bridge } from "@/services/bridge";
 import type { Diagnostics, Settings as SettingsModel } from "@/services/schemas";
 import { STUDIO_VERSION } from "@/services/version";
+import { useRunnerStatus, useWorkspaceState } from "@/state";
 
 const THEME_OPTIONS: readonly {
   id: SettingsModel["theme"];
@@ -25,13 +25,12 @@ const THEME_OPTIONS: readonly {
   { id: "system", icon: Monitor, label: "System" },
 ];
 
-export interface SettingsPageProps {
-  controller: WorkspaceController;
-}
+export function SettingsPage() {
+  const { workspace, saveSettings } = useWorkspaceState();
+  const { busy } = useRunnerStatus();
 
-export function SettingsPage({ controller }: SettingsPageProps) {
   const [draft, setDraft] = useState<SettingsModel>(
-    controller.workspace?.store.settings ?? {
+    workspace?.store.settings ?? {
       cli_path: "",
       template_path: "",
       theme: "dark",
@@ -63,7 +62,7 @@ export function SettingsPage({ controller }: SettingsPageProps) {
     setError("");
     setSaved(false);
     try {
-      await controller.settings(draft);
+      await saveSettings(draft);
       setSaved(true);
       await runDiagnostics();
     } catch (err) {
@@ -195,7 +194,7 @@ export function SettingsPage({ controller }: SettingsPageProps) {
             <button
               type="submit"
               className="btn primary"
-              disabled={controller.busy}
+              disabled={busy}
             >
               <Save size={15} />
               Save preferences
@@ -278,11 +277,11 @@ export function SettingsPage({ controller }: SettingsPageProps) {
               versioned store.
             </p>
             <span className="field-label">CLI registry (read only)</span>
-            <CopyPath value={controller.workspace?.registry_path ?? "Unknown"} />
+            <CopyPath value={workspace?.registry_path ?? "Unknown"} />
             <span className="field-label">
               Studio data (atomic save + backup)
             </span>
-            <CopyPath value={controller.workspace?.store_path ?? "Unknown"} />
+            <CopyPath value={workspace?.store_path ?? "Unknown"} />
             <p className="tiny">
               If data is damaged, Studio preserves it and reports the error.
               Close Studio before inspecting its adjacent .bak file.

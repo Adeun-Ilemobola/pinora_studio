@@ -11,9 +11,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CopyPath, ErrorBox, StatusBadge } from "@/components/common";
-import type { WorkspaceController } from "@/lib/use-workspace";
 import { bridge } from "@/services/bridge";
 import { emptyMetadata, type Metadata, type Project } from "@/services/schemas";
+import { useOperations, useWorkspaceState } from "@/state";
 import { ArchitectureTab } from "./ArchitectureTab";
 import { IdentityTab } from "./IdentityTab";
 import { PlanTab } from "./PlanTab";
@@ -34,21 +34,23 @@ const WORKSPACE_TABS: readonly {
 
 export interface ProjectWorkspacePageProps {
   project: Project;
-  controller: WorkspaceController;
   onBack: () => void;
   onRun: (id: string) => void;
 }
 
 export function ProjectWorkspacePage({
   project,
-  controller,
   onBack,
   onRun,
 }: ProjectWorkspacePageProps) {
+  const { workspace, saveMetadata, forgetCatalog, setNotice } =
+    useWorkspaceState();
+  const { runs, busy, ready, start } = useOperations();
+
   const [tab, setTab] = useState<WorkspaceTabId>("overview");
   const [error, setError] = useState("");
   const storedMetadata =
-    controller.workspace?.store.metadata[project.key] ?? emptyMetadata();
+    workspace?.store.metadata[project.key] ?? emptyMetadata();
 
   const [draft, setDraft] = useState<Metadata>(storedMetadata);
   const [dirty, setDirty] = useState(false);
@@ -56,9 +58,7 @@ export function ProjectWorkspacePage({
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    setDraft(
-      controller.workspace?.store.metadata[project.key] ?? emptyMetadata()
-    );
+    setDraft(workspace?.store.metadata[project.key] ?? emptyMetadata());
     setDirty(false);
     setSaved(false);
     // Preserve unsaved edits during background workspace refresh.
@@ -78,7 +78,7 @@ export function ProjectWorkspacePage({
     setSaving(true);
     setError("");
     try {
-      await controller.metadata(project.key, draft);
+      await saveMetadata(project.key, draft);
       setDirty(false);
       setSaved(true);
     } catch (err) {
@@ -100,7 +100,7 @@ export function ProjectWorkspacePage({
   const startWorkflow = async (action: string) => {
     setError("");
     try {
-      const operation = await controller.start({
+      const operation = await start({
         action,
         project_key: project.key,
       });
@@ -114,7 +114,7 @@ export function ProjectWorkspacePage({
     setError("");
     try {
       const nextFavorite = !storedMetadata.favorite;
-      await controller.metadata(project.key, {
+      await saveMetadata(project.key, {
         ...storedMetadata,
         favorite: nextFavorite,
       });
@@ -130,9 +130,8 @@ export function ProjectWorkspacePage({
   const handleRemoveFromCatalog = async () => {
     setError("");
     try {
-      await bridge.forget(project.key);
-      await controller.refresh();
-      controller.setNotice(
+      await forgetCatalog(project.key);
+      setNotice(
         `Removed "${project.name}" from Studio catalog. Files on disk were not changed.`
       );
       onBack();
@@ -141,7 +140,7 @@ export function ProjectWorkspacePage({
     }
   };
 
-  const latestRun = controller.runs.find(
+  const latestRun = runs.find(
     operation => operation.project_key === project.key
   );
 
@@ -246,8 +245,8 @@ export function ProjectWorkspacePage({
         <ArchitectureTab
           project={project}
           latestRun={latestRun}
-          busy={controller.busy}
-          ready={controller.ready}
+          busy={busy}
+          ready={ready}
           onOpenLocation={(target, editor) => void openLocation(target, editor)}
           onStartWorkflow={action => void startWorkflow(action)}
           onInspectRun={onRun}

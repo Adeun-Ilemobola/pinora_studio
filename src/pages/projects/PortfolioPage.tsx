@@ -7,8 +7,8 @@ import {
   PageHeader,
   StatTile,
 } from "@/components/common";
-import type { WorkspaceController } from "@/lib/use-workspace";
 import { emptyMetadata, type Project } from "@/services/schemas";
+import { useOperations, useWorkspaceState } from "@/state";
 import { PortfolioAside } from "./PortfolioAside";
 import {
   PortfolioToolbar,
@@ -19,7 +19,6 @@ import { ProjectCard } from "./ProjectCard";
 import { WorkbenchDrawing } from "./WorkbenchDrawing";
 
 export interface PortfolioPageProps {
-  controller: WorkspaceController;
   onProject: (key: string) => void;
   onCreate: () => void;
   onImport: () => void;
@@ -28,21 +27,24 @@ export interface PortfolioPageProps {
 }
 
 export function PortfolioPage({
-  controller,
   onProject,
   onCreate,
   onImport,
   favoriteOnly,
   group,
 }: PortfolioPageProps) {
+  const { workspace, loading, refresh, saveMetadata, saveSettings } =
+    useWorkspaceState();
+  const { runs } = useOperations();
+
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<PortfolioFilter>("all");
   const [sort, setSort] = useState<PortfolioSort>("name");
   const [actionError, setActionError] = useState("");
 
-  const projects = controller.workspace?.projects ?? [];
-  const metadata = controller.workspace?.store.metadata ?? {};
-  const view = controller.workspace?.store.settings.view ?? "grid";
+  const projects = workspace?.projects ?? [];
+  const metadata = workspace?.store.metadata ?? {};
+  const view = workspace?.store.settings.view ?? "grid";
 
   const scopedProjects = useMemo(
     () =>
@@ -95,12 +97,12 @@ export function PortfolioPage({
   const attentionCount = scopedProjects.length - readyCount;
 
   const updateView = async (nextView: "grid" | "list") => {
-    if (!controller.workspace) {
+    if (!workspace) {
       return;
     }
     try {
-      await controller.settings({
-        ...controller.workspace.store.settings,
+      await saveSettings({
+        ...workspace.store.settings,
         view: nextView,
       });
     } catch (err) {
@@ -111,7 +113,7 @@ export function PortfolioPage({
   const toggleFavorite = async (project: Project) => {
     try {
       const meta = metadata[project.key] ?? emptyMetadata();
-      await controller.metadata(project.key, {
+      await saveMetadata(project.key, {
         ...meta,
         favorite: !meta.favorite,
       });
@@ -150,10 +152,10 @@ export function PortfolioPage({
         }
       />
 
-      {controller.workspace?.registry_error && (
-        <ErrorBox retry={() => void controller.refresh()}>
+      {workspace?.registry_error && (
+        <ErrorBox retry={() => void refresh()}>
           <strong>Registry needs attention</strong>
-          <p>{controller.workspace.registry_error}</p>
+          <p>{workspace.registry_error}</p>
         </ErrorBox>
       )}
 
@@ -161,7 +163,7 @@ export function PortfolioPage({
 
       <div className="portfolio-layout">
         <section className="project-library" aria-label="Project library">
-          {!controller.loading && scopedProjects.length > 0 && (
+          {!loading && scopedProjects.length > 0 && (
             <div
               className="overview-strip"
               role="group"
@@ -210,7 +212,7 @@ export function PortfolioPage({
             onViewChange={nextView => void updateView(nextView)}
           />
 
-          {controller.loading ? (
+          {loading ? (
             <div className="project-grid">
               {[1, 2, 3, 4].map(item => (
                 <div
@@ -269,7 +271,7 @@ export function PortfolioPage({
                   key={project.key}
                   project={project}
                   metadata={metadata[project.key] ?? emptyMetadata()}
-                  latestRun={controller.runs.find(
+                  latestRun={runs.find(
                     run => run.project_key === project.key
                   )}
                   onOpen={onProject}
@@ -288,7 +290,7 @@ export function PortfolioPage({
           </div>
         </section>
 
-        <PortfolioAside runs={controller.runs} />
+        <PortfolioAside runs={runs} />
       </div>
     </div>
   );

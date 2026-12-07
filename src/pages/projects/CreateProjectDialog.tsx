@@ -13,14 +13,13 @@ import {
   StatusBadge,
   StudioDialog,
 } from "@/components/common";
-import type { WorkspaceController } from "@/lib/use-workspace";
 import { bridge } from "@/services/bridge";
 import { isActive, nameError } from "@/services/schemas";
+import { useOperations, useWorkspaceState } from "@/state";
 
 export interface CreateProjectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  controller: WorkspaceController;
   onProject: (key: string) => void;
   onRun: (id: string) => void;
 }
@@ -28,10 +27,12 @@ export interface CreateProjectDialogProps {
 export function CreateProjectDialog({
   open,
   onOpenChange,
-  controller,
   onProject,
   onRun,
 }: CreateProjectDialogProps) {
+  const { workspace, refresh } = useWorkspaceState();
+  const { runs, busy, ready, start } = useOperations();
+
   const [name, setName] = useState("");
   const [parent, setParent] = useState("");
   const [source, setSource] = useState<"remote" | "local">("remote");
@@ -41,12 +42,12 @@ export function CreateProjectDialog({
   const [runId, setRunId] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const run = controller.runs.find(operation => operation.id === runId);
+  const run = runs.find(operation => operation.id === runId);
   const active = isActive(run) || submitting;
   const separator = parent.includes("\\") ? "\\" : "/";
   const destination = `${parent.replace(/[\\/]+$/, "")}${separator}${name || "project_name"}`;
   const effectiveTemplate =
-    template || controller.workspace?.store.settings.template_path || "";
+    template || workspace?.store.settings.template_path || "";
 
   const pickDirectory = async (target: "parent" | "template") => {
     try {
@@ -84,7 +85,7 @@ export function CreateProjectDialog({
 
     setSubmitting(true);
     try {
-      const operation = await controller.start({
+      const operation = await start({
         action: "create",
         name,
         parent,
@@ -103,7 +104,7 @@ export function CreateProjectDialog({
   const recoverDestination = async () => {
     try {
       const key = await bridge.import(destination);
-      await controller.refresh();
+      await refresh();
       onOpenChange(false);
       onProject(key);
     } catch (err) {
@@ -276,11 +277,7 @@ export function CreateProjectDialog({
           </span>
           <button
             className="btn primary"
-            disabled={
-              controller.busy ||
-              !controller.ready ||
-              run?.status === "succeeded"
-            }
+            disabled={busy || !ready || run?.status === "succeeded"}
             type="submit"
           >
             {active ? (
