@@ -1,6 +1,6 @@
 # Pinora Studio Modernization — Architecture Decisions
 
-Last updated: 2026-12-06 (Phase 08 Complete)  
+Last updated: 2026-12-06 (Phase 09 Complete)  
 Active branch: `feature/studio-modernization` (baseline `94631d5991f55f411e51d29b274c9e94d03ae3f0` preserved)
 
 ## Retained Decisions from Historical Audit (`audit/documentation/DECISIONS.md`)
@@ -145,3 +145,12 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
   2. Unify read-only dual registry access (`projects.json` authoritative + `esp_rust_projects.json` legacy projection) in `services/registry.rs`, keeping conflicting UUID locations independent with explicit `registry_conflict` diagnostics (`D-0004`).
   3. Reuse Phase 05 `services/git.rs` (read-only), Phase 06 `services/template/{manifests,commands_diag}.rs`, and Phase 07 `services/cli/{configuration,executable}.rs` with **zero new Rust crates and zero new npm dependencies**.
   4. Probe command-specific CLI capabilities (`create --help`, `build --help`) rather than guessing from version strings, gate unsupported/hardware operations honestly, and enforce a separate validated trust boundary (`open_verified_project_remote`) for generated-project HTTPS remotes without weakening Phase 05's 3-core-repo `validate_github_url` allowlist.
+
+### M-0022 — Studio Self-Management, Authorized Identifier Migration (`MOD-0017`), and Route-Level Code Splitting
+- **Date:** 2026-12-06 (Phase 09)
+- **Context:** Pinora Studio needed authoritative embedded build provenance, honest running-vs-source-vs-remote version reporting, unified cached ecosystem health, privacy-safe redacted diagnostic export, maintainer-authorized resolution of `MOD-0017` (`com.adeun.pinora_studio` -> `com.adeun.pinora-studio` without data loss), and frontend bundle size reduction below Vite's 500 kB chunk limit.
+- **Decision:**
+  1. Embed deterministic compile-time metadata via `src-tauri/build.rs` honoring `SOURCE_DATE_EPOCH` with zero personal paths/secrets and preserving Windows Common Controls v6 manifest linkage (`D-0009`), keeping `package.json` version `0.1.0` aligned across all 4 manifests (`D-0012`).
+  2. Supersede `M-0017`'s temporary deferral: rename `tauri.conf.json` identifier to `com.adeun.pinora-studio` paired with an atomic, non-destructive startup legacy migration (`services/studio/migration.rs`) using an FNV-1a+length `.migrated-from-legacy` receipt so legacy data is preserved untouched while genuine independent stores flag `conflict` for manual review. Verify via full Windows WiX MSI + NSIS packaging (`bun run tauri build`) without installing on the host.
+  3. Reuse warm subsystem caches (`TemplateManager::cached_snapshot()`, `CliManager::cached_snapshot()`, `RepositoryManager`) with zero eager startup probes, reporting uninspected subsystems honestly as `not_inspected`, and provide Markdown/JSON diagnostic exports that scrub tokens/credentials/env vars/user notes and default to `<HOME>` path redaction.
+  4. Introduce route-level code splitting via `React.lazy()` + `<Suspense>` + `RouteErrorBoundary` in `AppShell.tsx` (keeping `PortfolioPage` eager and lazy-loading 9 secondary views/dialogs with zero new dependencies), reducing initial JS from `567.55 kB` (`529.21 kB` Phase 08) to `378.85 kB` (`115.94 kB` gzip) with zero Vite chunk warnings.

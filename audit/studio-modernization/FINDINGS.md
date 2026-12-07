@@ -1,7 +1,7 @@
 # Pinora Studio Modernization — Findings Register
 
-Last updated: 2026-12-06 (Phase 08 Complete)  
-Active branch: `feature/studio-modernization` (Phase 08 complete through `7f550f2`)
+Last updated: 2026-12-06 (Phase 09 Complete)  
+Active branch: `feature/studio-modernization` (Phase 09 complete through `0c41525`)
 
 ## 1. Historical Audit Verification (`audit/documentation/ISSUE_REGISTER.md` & `AUDIT_REPORT.md`)
 
@@ -41,4 +41,4 @@ These findings were identified during Phase 00 verification and repository inven
 | `MOD-0014` | Cross-platform path comparison inconsistency | Low | `src-tauri/src/config.rs`, `src-tauri/src/services/{discovery,workspace}.rs` | **Resolved in Phase 02** (`0f25b4d`): Both `discovery` and `workspace` (`import_project`, `forget_catalog`) share `config::location_key` (case-insensitive on Windows, case-preserving on Unix) | Resolved (Phase 02) |
 | `MOD-0015` | Route transitions retain stale scroll position | Medium | `src/app/shell/AppShell.tsx` | **Resolved in Phase 04** (`daa9fe1`): Caught during Phase 04 screenshot inspection (`Settings` → `Portfolio` clipped page header); `#main-content` now resets `scrollTop = 0` on route/project/group changes with regression test in `test/ui-smoke.cjs` | Resolved (Phase 04) |
 | `MOD-0016` | Rapid same-length external writes bypass `FileStamp` cache | Medium | `src-tauri/src/store.rs` | **Resolved in Phase 04** (`daa9fe1`): Coarse Windows NTFS 15.6ms mtime ticks could miss same-length external overwrites (`"grid"` → `"list"`); `FileStamp::for_path` now computes a fast FNV-1a 64-bit checksum during the `<= 2s` recent-write window while keeping steady-state reads stat-only; covered by `stabilization_workflows.rs` | Resolved (Phase 04) |
-| `MOD-0017` | Tauri 2 installer bundler rejects underscore in bundle identifier | Medium | `src-tauri/tauri.conf.json` (`identifier: "com.adeun.pinora_studio"`) | **Open (discovered Phase 04):** `bun run tauri build` rejects `_` in bundle identifier (`A-Z`, `a-z`, `0-9`, `-`, `.` only). Standalone release binary (`cargo build --release --features custom-protocol`, `10.91 MB`) succeeds. Preserved unchanged to avoid stranding `%APPDATA%\com.adeun.pinora_studio\studio.json` until a migration-safe rename (`com.adeun.pinora-studio`) is authorized | Phase 09 / 10 |
+| `MOD-0017` | Tauri 2 installer bundler rejects underscore in bundle identifier | Medium | `src-tauri/tauri.conf.json`, `src-tauri/src/services/studio/migration.rs`, `test/check-versions.cjs` | **Resolved & installer-verified in Phase 09** (`a7847ee`, `84c6ac2`, `411099c`, `5aa8146`): Documented migration strategy, implemented & tested 14 isolated non-destructive legacy migration scenarios (`com.adeun.pinora_studio` -> `com.adeun.pinora-studio`), updated `tauri.conf.json` identifier to `com.adeun.pinora-studio`, and verified full Windows release + WiX MSI (`5.70 MiB`) & NSIS (`4.11 MiB`) packaging (`bun run tauri build`, exit `0`) | Resolved (Phase 09) |

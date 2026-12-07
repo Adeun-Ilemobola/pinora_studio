@@ -1,29 +1,29 @@
 # Pinora Studio — Current Architecture Overview
 
-Last verified: 2026-12-06 (Phase 08 Complete)  
+Last verified: 2026-12-06 (Phase 09 Complete)  
 Active branch: `feature/studio-modernization`  
-Backend modernization completed in Phase 02 (`0f25b4d`..`22eee65`); frontend modernization completed in Phase 03 (`9dd503a`..`fe86911`); stabilization completed in Phase 04 (`c1a5240`..`b507d1d`); Repository Intelligence completed in Phase 05 (`a71b5d7`..`be34434`); Template Workspace completed in Phase 06 (`6eee9e1`..`7d5e33b`); CLI Management completed in Phase 07 (`cea2730`..`c03c524`); Project Management completed in Phase 08 (`47b6b1e`..`7f550f2`).
+Backend modernization completed in Phase 02 (`0f25b4d`..`22eee65`); frontend modernization completed in Phase 03 (`9dd503a`..`fe86911`); stabilization completed in Phase 04 (`c1a5240`..`b507d1d`); Repository Intelligence completed in Phase 05 (`a71b5d7`..`be34434`); Template Workspace completed in Phase 06 (`6eee9e1`..`7d5e33b`); CLI Management completed in Phase 07 (`cea2730`..`c03c524`); Project Management completed in Phase 08 (`47b6b1e`..`7f550f2`); Studio Self-Management, `MOD-0017` migration, and route-level code splitting completed in Phase 09 (`a7847ee`..`0c41525`).
 
 ## 1. High-Level System Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Frontend["React 19 + TypeScript + Vite (src/) — Modernized Phases 03–08"]
-        Shell["app/{App,navigation,shell} (StudioRoute Registry + Ctrl+4 Repos + Ctrl+5 Template + Ctrl+6 CLI, Shortcuts, Sidebar, Topbar, CommandPalette)"]
-        State["state/{Workspace,Operations,RunnerStatus,Repositories,Template,Cli}Context (Event-Driven, Lazy Ecosystem Loads)"]
-        Services["services/{bridge,schemas,repositories,template,cli,projects,version} (Typed Tauri IPC, Zod Schemas, StudioCommandError)"]
-        Pages["pages/{projects,activity,repositories,template,cli,settings} + components/common (Decomposed Feature Modules)"]
-        Styles["styles/{index,tokens,repositories,template,cli,...} (15 Modular Pure-CSS Files)"]
+    subgraph Frontend["React 19 + TypeScript + Vite (src/) — Modernized Phases 03–09"]
+        Shell["app/{App,navigation,shell} (StudioRoute Registry + Ctrl+4 Repos + Ctrl+5 Template + Ctrl+6 CLI + Ctrl+7 Studio, React.lazy + RouteErrorBoundary)"]
+        State["state/{Workspace,Operations,RunnerStatus,Repositories,Template,Cli,StudioInfo}Context (Event-Driven, Lazy Ecosystem Loads)"]
+        Services["services/{bridge,schemas,repositories,template,cli,projects,studio,version} (Typed Tauri IPC, Zod Schemas, StudioCommandError)"]
+        Pages["pages/{projects,activity,repositories,template,cli,studio,settings} + components/common (Route-Split Feature Modules)"]
+        Styles["styles/{index,tokens,repositories,template,cli,studio,...} (16 Modular Pure-CSS Files)"]
     end
 
-    subgraph Backend["Tauri 2 + Rust (src-tauri/src/) — Modernized Phases 02 & 05–08"]
-        Main["main.rs (--studio-worker dispatch or run())"]
-        Lib["lib.rs (bootstrap, Backend state w/ RepositoryManager, TemplateManager, CliManager & ProjectManager, close guard)"]
-        Cmd["commands/{workspace,operations,tools,repositories,template,cli,projects}.rs (32 thin async/sync IPC handlers)"]
+    subgraph Backend["Tauri 2 + Rust (src-tauri/src/) — Modernized Phases 02 & 05–09"]
+        Main["main.rs (--studio-worker dispatch or run()) + build.rs (deterministic PINORA_BUILD_* metadata)"]
+        Lib["lib.rs (bootstrap, legacy identifier migration, Backend w/ Repository, Template, Cli, Project & Studio Managers)"]
+        Cmd["commands/{workspace,operations,tools,repositories,template,cli,projects,studio}.rs (36 thin async/sync IPC handlers)"]
         ErrCfg["error.rs (StudioError) + config.rs (paths, RuntimeCapabilities)"]
         Store["store.rs (Schema v1 JSON, atomic replace + .bak + lock + FileStamp cache)"]
-        Svc["services/{registry,discovery,workspace,jobs,process_tree,tools,git,github,repositories,template/*,cli/*,projects/*}"]
-        Models["models.rs + repo_models.rs + template_models.rs + cli_models.rs + project_models.rs (DTOs + typed event payloads)"]
+        Svc["services/{registry,discovery,workspace,jobs,process_tree,tools,git,github,repositories,template/*,cli/*,projects/*,studio/*}"]
+        Models["models.rs + repo_models.rs + template_models.rs + cli_models.rs + project_models.rs + studio_models.rs"]
     end
 
     subgraph External["Host Filesystem, CLI & GitHub"]
@@ -84,30 +84,33 @@ flowchart LR
 | `project_models.rs` | 190 | Typed DTOs for deep project detail, component inspection, project-specific Git, CLI operation gating, creation options, and creation preview | Complete Phase 08 Project Management models |
 | `services/projects/{mod,components,git_info,operations}.rs` | 4 files | `ProjectManager` (fingerprint cache + generation guard), component inspection reusing Template parsers, read-only local Git info + separate remote URL trust boundary, command-specific CLI capability probe (`create --help`, `build --help`), operation gating, and creation preview/arg validation | Complete Phase 08 Project Management domain |
 | `commands/projects.rs` | 75 | 5 thin async `spawn_blocking` IPC commands (`inspect_project_detail`, `get_project_creation_options`, `preview_project_creation`, `open_project_subpath`, `open_project_remote_url`) | Stable |
-| `tests.rs` + `tests/{process_runner,stabilization_workflows,repository_intelligence,template_workspace,cli_management,project_management}.rs` | 7 suites | 37 deterministic Rust tests (15 unit + 3 worker + 7 stabilization + 3 repository intelligence + 3 Template workspace + 3 CLI management + 3 Project management w/ real native `.exe` fixture) + 4 opt-in live read-only verification tests | Clean template for Phase 09 tests |
+| `build.rs` | 210+ | Preserves Windows Common Controls v6 manifest (`D-0009`) and emits deterministic `PINORA_BUILD_*` compile-time metadata (`SOURCE_DATE_EPOCH` UTC ISO-8601, Git SHA/branch/dirty, profile, target, rustc, `tauri.conf.json` identifier) | Complete Phase 09 build provenance |
+| `studio_models.rs` | 154 | Typed DTOs for embedded build metadata, version alignment, Studio releases/tags, ecosystem health (`not_inspected`), storage/migration diagnostics, and redacted export preview | Complete Phase 09 Studio Self-Management models |
+| `services/studio/{mod,build_info,migration,storage,diagnostics}.rs` | 5 files | `StudioManager`, deterministic compile-time metadata reader, atomic non-destructive `com.adeun.pinora_studio` -> `com.adeun.pinora-studio` migration w/ `.migrated-from-legacy` fingerprint receipt, read-only storage diagnostics, cached ecosystem health, and Markdown/JSON redacted report export | Complete Phase 09 Studio Self-Management domain |
+| `commands/studio.rs` | 137 | 4 thin async `spawn_blocking` IPC commands (`inspect_studio_info`, `preview_diagnostic_report`, `export_diagnostic_report`, `open_studio_path`) | Stable (36 commands total) |
+| `tests.rs` + `tests/{process_runner,stabilization_workflows,repository_intelligence,template_workspace,cli_management,project_management,studio_self_management}.rs` | 8 suites | 39 deterministic Rust tests (15 unit + 3 worker + 7 stabilization + 3 repository intelligence + 3 Template workspace + 3 CLI management + 3 Project management + 2 Studio self-management/14 migration scenarios) + 4 opt-in live read-only tests | Ready for Phase 10 Final Integration |
 
-## 3. React/TypeScript Frontend (`src/` — Post-Phase 08)
+## 3. React/TypeScript Frontend (`src/` — Post-Phase 09)
 
-All TypeScript/TSX modules remain cleanly modularized with zero new npm dependencies added in Phases 05–08, and styling spans 15 modular pure-CSS files under `src/styles/`.
+All TypeScript/TSX modules remain cleanly modularized with zero new npm dependencies added in Phases 05–09, styling spans 16 modular pure-CSS files under `src/styles/`, and secondary views/dialogs are route-level code-split (`378.85 kB` initial JS / `115.94 kB` gzip; 0 Vite chunk warnings).
 
-| Module Group | Files | Responsibility | Integration Readiness (Phase 09) |
+| Module Group | Files | Responsibility | Integration Readiness (Phase 10) |
 | --- | ---: | --- | --- |
 | `src/main.tsx`, `src/app/App.tsx` | 2 | React root mount + `StudioProviders` / `AppShell` composition | Stable |
-| `src/app/navigation/` (`routes.ts`, `useShortcuts.ts`) | 2 | Centralized typed `StudioRoute` registry (`portfolio`, `favorites`, `activity`, `repositories`, `repository`, `template`, `cli`, `settings`), breadcrumbs, `Ctrl+K` / `Ctrl+1..6` / `Ctrl+,` shortcuts | Add future routes (`studio-info`) in one registry |
-| `src/app/shell/` (`AppShell`, `Sidebar`, `Topbar`, `CommandPalette`) | 4 | Application layout chrome, scroll reset on navigation (`MOD-0015`), collection switcher, notices, searchable command modal, lazy `RepositoryDetailHost` | Renders primary nav automatically from `PRIMARY_NAV_ITEMS` |
-| `src/state/` (`StudioProviders`, `WorkspaceContext`, `OperationsContext`, `RepositoriesContext`, `TemplateContext`, `CliContext`, `syncHelpers`, `index`) | 8 | Event-driven state layer; zero idle polling; active-only 2.5s reconciliation; debounced focus `workspace_fingerprint` (legacy + modern registries); isolated lazy-loaded ecosystem contexts (0 eager startup calls) | Add Studio info provider cleanly if needed |
-| `src/services/` (`bridge.ts`, `schemas.ts`, `repositories.ts`, `template.ts`, `cli.ts`, `projects.ts`, `version.ts`) | 7 | Typed Tauri `invoke` wrapper (`parseBridgeError`), Zod schemas, domain bridges & helpers, `executableDialogOptions(platform)`, version authority | Extend with `studio.ts` in Phase 09 |
-| `src/components/common/` (9 components + barrel) | 10 | `StatusBadge`, `CountPill`, `StatTile`, `ErrorBox`, `CopyPath`, `RunProgress`, `StudioDialog`, `EmptyState`, `PageHeader` | Shared across all existing and future views |
-| `src/pages/projects/` (8 files) & `workspace/` (8 files) | 16 | `PortfolioPage` (schema/UI/health filters), `CreateProjectDialog` (`create/{CreateModeSection,CreationPreviewPanel}`), `ProjectWorkspacePage` (`ArchitectureTab`, `WorkflowPanel`, `ConfigCommandsTab`, `RepositoryTab`, `SourcesTab`, `PlanTab`, `IdentityTab`) | Complete Phase 08 modernized Project Management |
-| `src/pages/repositories/` (10 files) | 10 | `RepositoriesPage`, `RepositoryCard`, `RepositoryDetailPage`, `RepositoryOverview`, `BranchesTab`, `HistoryTab`, `ChangesTab`, `ActionsTab`, `ReleasesTab`, `CollaborationTab` | Linked contextually from Template, CLI & future ecosystem views |
-| `src/pages/template/` (9 files) | 9 | `TemplatePage`, `TemplateOverview`, `ComponentCard`, `ComponentsTab`, `ComponentDetail`, `ConfigurationTab`, `CommandsTab`, `DocumentationTab`, `TemplateDiagnostics` | Complete read-only Template Workspace |
-| `src/pages/cli/` (9 files) | 9 | `CliPage`, `CliOverview`, `ExecutableStatus`, `CommandCatalog`, `CommandDetail`, `RegistryTab`, `ProvidersTab`, `ConfigurationTab`, `CompatibilityTab` | Complete read-only CLI Management workspace |
-| `src/pages/activity/` (`ActivityPage`, `ActivityDock`) | 2 | Operation history, log stream filter/follow, capability-gated tree stop (`MOD-0011`), log export, persistent bottom dock | Stable |
-| `src/pages/settings/` (`SettingsPage`) | 1 | Draft-synchronized preferences with external merge/conflict banner (`MOD-0008`), `Reset`, platform-aware CLI browser, `cli_source`/`outdated_cli` diagnostics | Extensible for additional ecosystem preferences |
-| `src/theme/useTheme.ts` + `src/styles/` (15 CSS files) | 16 | Dark/light/system theme sync + modular pure CSS (`tokens.css` preserving stone/charcoal + sage palette, plus `repositories.css`, `template.css`, `cli.css`) | Add page stylesheets cleanly to `src/styles/index.css` |
+| `src/app/navigation/` (`routes.ts`, `useShortcuts.ts`) | 2 | Centralized typed `StudioRoute` registry (`portfolio`, `favorites`, `activity`, `repositories`, `repository`, `template`, `cli`, `studio`, `settings`), breadcrumbs, `Ctrl+K` / `Ctrl+1..7` / `Ctrl+,` shortcuts | Complete ecosystem route set |
+| `src/app/shell/` (`AppShell`, `Sidebar`, `Topbar`, `CommandPalette`) | 4 | Application layout chrome, `React.lazy` + `<Suspense>` + `RouteErrorBoundary` code splitting across 9 secondary routes/dialogs, scroll reset on navigation (`MOD-0015`), collection switcher, notices, searchable command modal | Stable |
+| `src/state/` (`StudioProviders`, `WorkspaceContext`, `OperationsContext`, `RepositoriesContext`, `TemplateContext`, `CliContext`, `StudioInfoContext`, `syncHelpers`, `index`) | 9 | Event-driven state layer; zero idle polling; active-only 2.5s reconciliation; debounced focus `workspace_fingerprint`; isolated lazy-loaded ecosystem & Studio info contexts (0 eager startup calls) | Stable |
+| `src/services/` (`bridge.ts`, `schemas.ts`, `repositories.ts`, `template.ts`, `cli.ts`, `projects.ts`, `studio.ts`, `version.ts`) | 8 | Typed Tauri `invoke` wrapper (`parseBridgeError`), Zod schemas, domain bridges & helpers, `executableDialogOptions(platform)`, version authority | Stable |
+| `src/components/common/` (10 components + barrel) | 11 | `StatusBadge`, `CountPill`, `StatTile`, `ErrorBox`, `CopyPath`, `RunProgress`, `StudioDialog`, `EmptyState`, `PageHeader`, `RouteErrorBoundary` | Shared across all views |
+| `src/pages/projects/` (8 files) & `workspace/` (8 files) | 16 | `PortfolioPage` (schema/UI/health filters), lazy `CreateProjectDialog` (`create/{CreateModeSection,CreationPreviewPanel}`), lazy `ProjectWorkspacePage` (6 tabs) | Complete Phase 08 modernized Project Management |
+| `src/pages/repositories/` (10 files) | 10 | Lazy `RepositoriesPage`, `RepositoryCard`, lazy `RepositoryDetailPage` (7 tabs) | Stable |
+| `src/pages/template/` (9 files) | 9 | Lazy `TemplatePage` + read-only Template Workspace tabs | Stable |
+| `src/pages/cli/` (9 files) | 9 | Lazy `CliPage` + read-only CLI Management tabs | Stable |
+| `src/pages/studio/` (7 files) | 7 | Lazy `StudioPage` (`StudioOverview`, `BuildAndVersionsTab`, `EcosystemHealthTab`, `StorageMigrationTab`, `DiagnosticsExportTab`, `StudioReleasesTab`) | Complete Phase 09 Studio Self-Management workspace |
+| `src/pages/activity/` (`ActivityPage`, `ActivityDock`) | 2 | Lazy `ActivityPage` + eager persistent bottom `ActivityDock` | Stable |
+| `src/pages/settings/` (`SettingsPage`) | 1 | Lazy draft-synchronized preferences with external merge/conflict banner (`MOD-0008`), `Reset`, platform-aware CLI browser | Stable |
+| `src/theme/useTheme.ts` + `src/styles/` (16 CSS files) | 17 | Dark/light/system theme sync + modular pure CSS (`tokens.css` preserving stone/charcoal + sage palette, plus `repositories.css`, `template.css`, `cli.css`, `studio.css`) | Stable |
 
-## 4. Ecosystem Expansion Target (Phases 08–09 Preview)
+## 4. Final Integration Readiness (Phase 10 Preview)
 
-With core modernization (Phases 02–04), Repository Intelligence (Phase 05), Template Workspace (Phase 06), and CLI Management (Phase 07) complete:
-- **Backend (Phases 08–09):** Expand `services/discovery.rs` and `services/workspace.rs` for schema v2 `.pinora/project_config.json`, `projects.json`, and `pinora.toml` in Phase 08; add `studio_info` under `src-tauri/src/services/` in Phase 09 reusing `RepositoryManager`, `TemplateManager`, `CliManager`, `StudioError`, and `Store`.
-- **Frontend (Phases 08–09):** Expand project workspace views in Phase 08; register **About / Studio Info** route in `src/app/navigation/routes.ts` in Phase 09.
+With all core modernization phases (Phases 02–04) and ecosystem workspaces (Phases 05–09) complete, Phase 10 focuses strictly on final cross-workspace integration, end-to-end polish, documentation consolidation, and release-readiness verification.

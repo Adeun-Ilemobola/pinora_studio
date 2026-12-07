@@ -1,6 +1,6 @@
 # Pinora Studio — Verified Contracts & Metadata Schemas
 
-Last verified: 2026-12-06 (Phase 08 Project & Provider Contract Revalidation — `pinora_cli` `main` @ `d3d54c7`)  
+Last verified: 2026-12-06 (Phase 09 Studio Self-Management & Identifier Migration)  
 Verified directly against `pinora_studio` (`feature/studio-modernization`), `pinora_cli/src/*`, and `Pinora_Templat/*`.
 
 ## 1. Project Identification & Registry Contracts (CLI-Owned, Studio Read-Only)
@@ -90,7 +90,7 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
 
 ## 2. Studio Local Store Contract (`studio.json`)
 
-- **Location:** `${PINORA_STUDIO_HOME}/studio.json` (test override) or Tauri `app_data_dir()` (`com.adeun.pinora_studio`).
+- **Location:** `${PINORA_STUDIO_HOME}/studio.json` (test override) or Tauri `app_data_dir()` (`com.adeun.pinora-studio`, migrated safely from legacy `com.adeun.pinora_studio` on startup when applicable via atomic copy + `.migrated-from-legacy` fingerprint receipt; legacy directory preserved untouched).
 - **Schema version:** `1` (fail-closed on any other version; `src-tauri/src/store.rs:78-80`).
 - **Concurrency & durability:**
   - In-process `Mutex<()>` + cross-process `studio.lock` (atomic save lock) + `studio.runner.lock` (active job lease).
@@ -102,7 +102,7 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
   - `metadata: Map<"<uuid>|<canonical_root_key>", { favorite, group, tags, notes, tasks }>` (max 1000 projects; notes ≤ 100,000 bytes; ≤ 30 tags; ≤ 500 tasks)
   - `history: Operation[]` (max 50 persisted summaries; raw `logs` stripped on persist)
 
-## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 08)
+## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 09 — 36 Commands)
 
 ### 3.1 Structured Error Contract (`StudioError`)
 Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`, serialized across IPC as:
@@ -151,6 +151,10 @@ Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`,
 | `preview_project_creation` | `async` (`spawn_blocking`) | `request: ProjectCreationPreviewRequest` | `StudioResult<ProjectCreationPreview>` | `ProjectCreationPreviewSchema.parse` | Phase 08: non-mutating expected creation plan (`is_dry_run = false`), structured CLI arg vector, overwrite protection, provider rule validation |
 | `open_project_subpath` | `async` (`spawn_blocking`) | `key: String, relativePath: String, editor: bool` | `StudioResult<()>` | none | Phase 08: strictly contained VS Code / File Explorer opener inside a verified project root reusing `safe_resolve_within` (blocks `..`, symlinks/junctions, secret files) |
 | `open_project_remote_url` | `async` (`spawn_blocking`) | `key: String, url: String` | `StudioResult<()>` | none | Phase 08 (`M-0021`): separate validated HTTPS trust boundary matching only the selected project's own verified local Git remotes; never weakens core-repo `validate_github_url` |
+| `inspect_studio_info` | `async` (`spawn_blocking`) | `includeRemote?: bool, forceRemote?: bool` | `StudioResult<StudioInfoSnapshot>` | `StudioInfoSnapshotSchema.parse` | Phase 09: embedded build metadata, running vs source version alignment, Studio repo & on-demand GitHub releases/tags, cached ecosystem health (`not_inspected` when uncached), read-only storage & migration status; 0 eager startup calls |
+| `preview_diagnostic_report` | `async` (`spawn_blocking`) | `format: "markdown"\|"json", includeLocalPaths: bool` | `StudioResult<DiagnosticExportPreview>` | `DiagnosticExportPreviewSchema.parse` | Phase 09: generates redacted diagnostic report preview (scrubs tokens/credentials/env/user notes; redacts home paths as `<HOME>` unless opted in) |
+| `export_diagnostic_report` | `async` (`spawn_blocking`) | `format: "markdown"\|"json", includeLocalPaths: bool` | `StudioResult<Option<String>>` | TS `string \| null` | Phase 09: opens native save dialog via `tauri-plugin-dialog` and writes the redacted Markdown or JSON report |
+| `open_studio_path` | `async` (`spawn_blocking`) | `scope: "source"\|"storage"\|"legacy"\|"logs", relativePath: String, editor: bool` | `StudioResult<()>` | none | Phase 09: strictly contained VS Code / File Explorer opener inside verified Studio source, storage, legacy, or logs directory (`safe_resolve_within`) |
 
 ### 3.3 Tauri Events
 
