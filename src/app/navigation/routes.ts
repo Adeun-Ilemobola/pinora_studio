@@ -1,11 +1,13 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, Folders, Settings2, Star } from "lucide-react";
+import { Activity, Folders, GitBranch, Settings2, Star } from "lucide-react";
 
 export type StudioRoute =
   | "portfolio"
   | "favorites"
   | "project"
   | "activity"
+  | "repositories"
+  | "repository"
   | "settings"
   | "group";
 
@@ -50,6 +52,15 @@ export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
     shortcutKey: "3",
     shortcutHint: "Ctrl+3",
   },
+  {
+    route: "repositories",
+    label: "Repositories",
+    breadcrumb: "Repositories",
+    icon: GitBranch,
+    shortcutKey: "4",
+    shortcutHint: "Ctrl+4",
+    matchesRoute: active => active === "repositories" || active === "repository",
+  },
 ];
 
 export const SETTINGS_NAV_ITEM: NavItem = {
@@ -63,10 +74,13 @@ export const SETTINGS_NAV_ITEM: NavItem = {
 
 export function resolveBreadcrumb(
   route: StudioRoute,
-  options: { projectName?: string; groupName?: string }
+  options: { projectName?: string; groupName?: string; repositoryName?: string }
 ): string {
   if (route === "project") {
     return options.projectName ?? "Project";
+  }
+  if (route === "repository") {
+    return options.repositoryName ?? "Repository";
   }
   if (route === "group") {
     return options.groupName || "Collection";

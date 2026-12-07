@@ -5,6 +5,11 @@ export {
   type OperationsContextValue,
   type RunnerStatusValue,
 } from "./OperationsContext";
+export {
+  RepositoriesProvider,
+  useRepositories,
+  type RepositoriesContextValue,
+} from "./RepositoriesContext";
 export { StudioProviders } from "./StudioProviders";
 export {
   WorkspaceProvider,

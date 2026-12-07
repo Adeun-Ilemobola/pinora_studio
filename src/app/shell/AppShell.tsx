@@ -8,12 +8,35 @@ import { ActivityPage } from "@/pages/activity/ActivityPage";
 import { CreateProjectDialog } from "@/pages/projects/CreateProjectDialog";
 import { PortfolioPage } from "@/pages/projects/PortfolioPage";
 import { ProjectWorkspacePage } from "@/pages/projects/workspace/ProjectWorkspacePage";
+import { RepositoriesPage } from "@/pages/repositories/RepositoriesPage";
+import { RepositoryDetailPage } from "@/pages/repositories/RepositoryDetailPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { bridge } from "@/services/bridge";
-import { useRunnerStatus, useWorkspaceState } from "@/state";
+import { useRepositories, useRunnerStatus, useWorkspaceState } from "@/state";
 import { CommandPalette } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
+
+function RepositoryDetailHost({
+  repoId,
+  onBack,
+}: {
+  repoId: string;
+  onBack: () => void;
+}) {
+  const { repositories } = useRepositories();
+  const repo = repositories.find(item => item.id === repoId);
+  if (!repo) {
+    return <RepositoriesPage onSelectRepository={() => {}} />;
+  }
+  return <RepositoryDetailPage key={repo.id} repository={repo} onBack={onBack} />;
+}
+
+const REPO_LABELS: Record<string, string> = {
+  pinora_template: "Pinora Template",
+  pinora_cli: "Pinora CLI",
+  pinora_studio: "Pinora Studio",
+};
 
 export function AppShell() {
   const { workspace, error, notice, setNotice, refresh } = useWorkspaceState();
@@ -21,6 +44,7 @@ export function AppShell() {
 
   const [route, setRoute] = useState<StudioRoute>("portfolio");
   const [selectedProjectKey, setSelectedProjectKey] = useState("");
+  const [selectedRepoId, setSelectedRepoId] = useState("");
   const [selectedGroup, setSelectedGroup] = useState("");
   const [selectedRunId, setSelectedRunId] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -30,7 +54,7 @@ export function AppShell() {
 
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
-  }, [route, selectedProjectKey, selectedGroup]);
+  }, [route, selectedProjectKey, selectedRepoId, selectedGroup]);
 
   const projects = workspace?.projects ?? [];
   const metadata = workspace?.store.metadata ?? {};
@@ -54,6 +78,14 @@ export function AppShell() {
     (key: string) => {
       setSelectedProjectKey(key);
       navigate("project");
+    },
+    [navigate]
+  );
+
+  const openRepository = useCallback(
+    (repoId: string) => {
+      setSelectedRepoId(repoId);
+      navigate("repository");
     },
     [navigate]
   );
@@ -99,6 +131,7 @@ export function AppShell() {
   const breadcrumb = resolveBreadcrumb(route, {
     projectName: currentProject?.name,
     groupName: selectedGroup,
+    repositoryName: REPO_LABELS[selectedRepoId] ?? (selectedRepoId || undefined),
   });
 
   return (
@@ -149,6 +182,13 @@ export function AppShell() {
 
           {route === "settings" ? (
             <SettingsPage />
+          ) : route === "repositories" ? (
+            <RepositoriesPage onSelectRepository={openRepository} />
+          ) : route === "repository" && selectedRepoId ? (
+            <RepositoryDetailHost
+              repoId={selectedRepoId}
+              onBack={() => navigate("repositories")}
+            />
           ) : route === "activity" ? (
             <ActivityPage
               selected={selectedRunId}

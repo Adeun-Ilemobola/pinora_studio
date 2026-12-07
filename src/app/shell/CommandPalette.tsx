@@ -3,6 +3,7 @@ import {
   ArrowRight,
   FolderOpen,
   Folders,
+  GitBranch,
   Plus,
   Search,
   Settings2,
@@ -72,6 +73,11 @@ export function CommandPalette({
       label: "Activity",
       icon: Activity,
       run: () => onNavigate("activity"),
+    },
+    {
+      label: "Repositories",
+      icon: GitBranch,
+      run: () => onNavigate("repositories"),
     },
     {
       label: "Settings & tools",

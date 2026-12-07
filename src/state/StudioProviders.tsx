@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTheme } from "@/theme/useTheme";
 import { OperationsProvider } from "./OperationsContext";
+import { RepositoriesProvider } from "./RepositoriesContext";
 import { useWorkspaceState, WorkspaceProvider } from "./WorkspaceContext";
 
 function ThemeSynchronizer() {
@@ -13,7 +14,9 @@ export function StudioProviders({ children }: { children: ReactNode }) {
   return (
     <WorkspaceProvider>
       <ThemeSynchronizer />
-      <OperationsProvider>{children}</OperationsProvider>
+      <OperationsProvider>
+        <RepositoriesProvider>{children}</RepositoriesProvider>
+      </OperationsProvider>
     </WorkspaceProvider>
   );
 }
