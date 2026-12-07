@@ -2,7 +2,7 @@ use crate::{
     config::{display_path, location_key, registry_path},
     error::{StudioError, StudioResult},
     models::{CatalogEntry, ProjectMetadata, Settings, WorkspaceFingerprint},
-    services::{discovery, jobs::Jobs},
+    services::{discovery, jobs::Jobs, registry::modern_registry_path},
     store::{FileStamp, Store},
 };
 use std::{collections::BTreeSet, path::Path};
@@ -14,12 +14,19 @@ pub fn workspace_fingerprint(store: &Store) -> StudioResult<WorkspaceFingerprint
             .unwrap_or_else(|_| "error".into()),
         Err(_) => "unconfigured".into(),
     };
+    let modern_registry_stamp = match modern_registry_path() {
+        Ok((_, path)) => FileStamp::for_path(&path)
+            .map(FileStamp::token)
+            .unwrap_or_else(|_| "error".into()),
+        Err(_) => "unconfigured".into(),
+    };
     let store_stamp = store
         .stamp()
         .map(FileStamp::token)
         .unwrap_or_else(|_| "error".into());
     Ok(WorkspaceFingerprint {
         registry_stamp,
+        modern_registry_stamp,
         store_stamp,
     })
 }

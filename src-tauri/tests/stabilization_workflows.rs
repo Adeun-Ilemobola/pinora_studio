@@ -499,11 +499,9 @@ exit 0
             },
             JobRequest {
                 action: "create".into(),
-                project_key: None,
                 name: Some(name.into()),
                 parent: Some(display_path(&env.root)),
-                template: None,
-                reference: None,
+                ..Default::default()
             },
             None,
             store.clone(),

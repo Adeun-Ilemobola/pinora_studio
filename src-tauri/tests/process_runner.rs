@@ -60,11 +60,7 @@ fn run_script(s: &Scratch, jobs: &Arc<Jobs>, store: Arc<Store>, script: &str) ->
         worker,
         JobRequest {
             action: "test".into(),
-            project_key: None,
-            name: None,
-            parent: None,
-            template: None,
-            reference: None,
+            ..Default::default()
         },
         None,
         store,
@@ -142,11 +138,7 @@ fn process_without_terminal_event_succeeds_only_on_exit_and_spawn_failure_fails(
             worker,
             JobRequest {
                 action: "test".into(),
-                project_key: None,
-                name: None,
-                parent: None,
-                template: None,
-                reference: None,
+                ..Default::default()
             },
             None,
             store,
@@ -189,11 +181,7 @@ Start-Sleep -Seconds 60
             worker,
             JobRequest {
                 action: "test".into(),
-                project_key: None,
-                name: None,
-                parent: None,
-                template: None,
-                reference: None,
+                ..Default::default()
             },
             None,
             store.clone()
@@ -211,11 +199,7 @@ Start-Sleep -Seconds 60
             worker,
             JobRequest {
                 action: "test".into(),
-                project_key: None,
-                name: None,
-                parent: None,
-                template: None,
-                reference: None,
+                ..Default::default()
             },
             None,
             store

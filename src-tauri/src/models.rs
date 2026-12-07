@@ -73,13 +73,24 @@ impl Default for StudioStore {
         }
     }
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Part {
     pub kind: String,
     pub label: String,
     pub path: String,
     pub available: bool,
     pub evidence: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub framework: Option<String>,
+    #[serde(default)]
+    pub origin: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub external: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SourceFamily {
@@ -89,7 +100,8 @@ pub struct SourceFamily {
     pub available: bool,
     pub declared: bool,
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Project {
     pub key: String,
     pub id: String,
@@ -104,10 +116,41 @@ pub struct Project {
     pub sources: Vec<SourceFamily>,
     pub provenance: Option<serde_json::Value>,
     pub app_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema_version: Option<u32>,
+    #[serde(default)]
+    pub metadata_format: String,
+    #[serde(default)]
+    pub registry_sources: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registry_conflict: Option<String>,
+    #[serde(default)]
+    pub ui_variant: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_engine: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_version: Option<String>,
+    #[serde(default)]
+    pub has_git: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_branch: Option<String>,
+    #[serde(default)]
+    pub has_pinora_toml: bool,
+    #[serde(default)]
+    pub component_providers: BTreeMap<String, String>,
+    #[serde(default)]
+    pub compatibility: String,
+    #[serde(default)]
+    pub diagnostic_count: usize,
 }
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
 pub struct WorkspaceFingerprint {
     pub registry_stamp: String,
+    #[serde(default)]
+    pub modern_registry_stamp: String,
     pub store_stamp: String,
 }
 
@@ -116,6 +159,16 @@ pub struct Workspace {
     pub projects: Vec<Project>,
     pub registry_path: String,
     pub registry_error: Option<String>,
+    #[serde(default)]
+    pub modern_registry_path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modern_registry_error: Option<String>,
+    #[serde(default)]
+    pub modern_registry_count: usize,
+    #[serde(default)]
+    pub legacy_registry_count: usize,
+    #[serde(default)]
+    pub unresolved_legacy_count: usize,
     pub store_path: String,
     pub store: StudioStore,
 }
@@ -155,7 +208,8 @@ pub struct Operation {
     #[serde(default)]
     pub dropped: u64,
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct JobRequest {
     pub action: String,
     pub project_key: Option<String>,
@@ -163,6 +217,16 @@ pub struct JobRequest {
     pub parent: Option<String>,
     pub template: Option<String>,
     pub reference: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firmware_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolInfo {

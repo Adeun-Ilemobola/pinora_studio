@@ -10,18 +10,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Resolves the CLI's versioned project index (`projects.json`), matching
-/// `pinora_cli/src/projects.rs::index_path()`:
-/// `${PINORA_HOME}/projects.json` when `PINORA_HOME` is set, else `${HOME}/.pinora/projects.json`.
+/// Resolves the CLI's versioned project index (`projects.json`), delegating to the
+/// shared `services::registry::modern_registry_path()` single source of truth.
 pub fn resolve_versioned_index_path() -> (Option<String>, PathBuf) {
-    if let Some(env_val) = std::env::var_os("PINORA_HOME") {
-        let s = env_val.to_string_lossy().trim().to_string();
-        if !s.is_empty() {
-            return (Some(s.clone()), PathBuf::from(s).join("projects.json"));
-        }
-    }
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
-    (None, home.join(".pinora").join("projects.json"))
+    registry::modern_registry_path()
+        .unwrap_or_else(|_| (None, PathBuf::from(".pinora").join("projects.json")))
 }
 
 /// Strictly read-only inspection of BOTH the legacy CLI registry (`esp_rust_projects.json`)

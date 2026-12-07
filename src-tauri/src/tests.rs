@@ -320,16 +320,18 @@ fn adapter_allowlists_native_arguments_and_checks_create_combinations() {
         projects: vec![p.clone()],
         registry_path: "test".into(),
         registry_error: None,
+        modern_registry_path: String::new(),
+        modern_registry_error: None,
+        modern_registry_count: 0,
+        legacy_registry_count: 1,
+        unresolved_legacy_count: 0,
         store_path: "test".into(),
         store: StudioStore::default(),
     };
     let mut request = JobRequest {
         action: "check".into(),
         project_key: Some(p.key),
-        name: None,
-        parent: None,
-        template: None,
-        reference: None,
+        ..Default::default()
     };
     let prepared = prepare(&request, &settings, &workspace).unwrap();
     assert_eq!(prepared.args, ["check"]);
