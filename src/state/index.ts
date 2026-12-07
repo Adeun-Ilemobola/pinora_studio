@@ -12,6 +12,11 @@ export {
 } from "./RepositoriesContext";
 export { StudioProviders } from "./StudioProviders";
 export {
+  TemplateProvider,
+  useTemplate,
+  type TemplateContextValue,
+} from "./TemplateContext";
+export {
   WorkspaceProvider,
   useWorkspaceState,
   type WorkspaceContextValue,

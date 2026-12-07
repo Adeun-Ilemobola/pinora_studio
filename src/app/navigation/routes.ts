@@ -1,5 +1,12 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, Folders, GitBranch, Settings2, Star } from "lucide-react";
+import {
+  Activity,
+  Folders,
+  GitBranch,
+  Layers,
+  Settings2,
+  Star,
+} from "lucide-react";
 
 export type StudioRoute =
   | "portfolio"
@@ -8,6 +15,7 @@ export type StudioRoute =
   | "activity"
   | "repositories"
   | "repository"
+  | "template"
   | "settings"
   | "group";
 
@@ -60,6 +68,14 @@ export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
     shortcutKey: "4",
     shortcutHint: "Ctrl+4",
     matchesRoute: active => active === "repositories" || active === "repository",
+  },
+  {
+    route: "template",
+    label: "Template",
+    breadcrumb: "Template",
+    icon: Layers,
+    shortcutKey: "5",
+    shortcutHint: "Ctrl+5",
   },
 ];
 

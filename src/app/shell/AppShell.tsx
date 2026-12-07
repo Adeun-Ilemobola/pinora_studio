@@ -11,6 +11,7 @@ import { ProjectWorkspacePage } from "@/pages/projects/workspace/ProjectWorkspac
 import { RepositoriesPage } from "@/pages/repositories/RepositoriesPage";
 import { RepositoryDetailPage } from "@/pages/repositories/RepositoryDetailPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
+import { TemplatePage } from "@/pages/template/TemplatePage";
 import { bridge } from "@/services/bridge";
 import { useRepositories, useRunnerStatus, useWorkspaceState } from "@/state";
 import { CommandPalette } from "./CommandPalette";
@@ -20,14 +21,26 @@ import { Topbar } from "./Topbar";
 function RepositoryDetailHost({
   repoId,
   onBack,
+  onSelectRepository,
 }: {
   repoId: string;
   onBack: () => void;
+  onSelectRepository: (repoId: string) => void;
 }) {
-  const { repositories } = useRepositories();
+  const { repositories, loading, ensureLoaded } = useRepositories();
+  useEffect(() => {
+    void ensureLoaded();
+  }, [ensureLoaded]);
   const repo = repositories.find(item => item.id === repoId);
   if (!repo) {
-    return <RepositoriesPage onSelectRepository={() => {}} />;
+    if (loading || repositories.length === 0) {
+      return (
+        <div className="surface repo-panel">
+          <p className="muted">Loading repository intelligence…</p>
+        </div>
+      );
+    }
+    return <RepositoriesPage onSelectRepository={onSelectRepository} />;
   }
   return <RepositoryDetailPage key={repo.id} repository={repo} onBack={onBack} />;
 }
@@ -182,12 +195,15 @@ export function AppShell() {
 
           {route === "settings" ? (
             <SettingsPage />
+          ) : route === "template" ? (
+            <TemplatePage onOpenRepository={openRepository} />
           ) : route === "repositories" ? (
             <RepositoriesPage onSelectRepository={openRepository} />
           ) : route === "repository" && selectedRepoId ? (
             <RepositoryDetailHost
               repoId={selectedRepoId}
               onBack={() => navigate("repositories")}
+              onSelectRepository={openRepository}
             />
           ) : route === "activity" ? (
             <ActivityPage

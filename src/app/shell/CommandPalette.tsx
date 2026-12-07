@@ -4,6 +4,7 @@ import {
   FolderOpen,
   Folders,
   GitBranch,
+  Layers,
   Plus,
   Search,
   Settings2,
@@ -78,6 +79,11 @@ export function CommandPalette({
       label: "Repositories",
       icon: GitBranch,
       run: () => onNavigate("repositories"),
+    },
+    {
+      label: "Template workspace",
+      icon: Layers,
+      run: () => onNavigate("template"),
     },
     {
       label: "Settings & tools",
