@@ -26,7 +26,7 @@ Centralized documentation cache, architectural ledger, phase reports, and Git ch
 | Phase 03 — Frontend modernization | [phase-03-frontend-modernization](phases/phase-03-frontend-modernization/README.md) | Complete (`3618ad9`) |
 | Phase 04 — Stabilization checkpoint | [phase-04-stabilization](phases/phase-04-stabilization/README.md) | Complete (`b507d1d`) |
 | Phase 05 — Repository intelligence | [phase-05-repository-intelligence](phases/phase-05-repository-intelligence/README.md) | Complete (`0cdcdcd`) |
-| Phase 06 — Template workspace | [phase-06-template-workspace](phases/phase-06-template-workspace/README.md) | Complete (`5b47ba0`) |
+| Phase 06 — Template workspace | [phase-06-template-workspace](phases/phase-06-template-workspace/README.md) | Complete (`d0c679e`) |
 | Phase 07 — CLI management | `phases/phase-07-cli-management/` | Pending |
 | Phase 08 — Project management | `phases/phase-08-project-management/` | Pending |
 | Phase 09 — Studio self-management | `phases/phase-09-studio-management/` | Pending |
