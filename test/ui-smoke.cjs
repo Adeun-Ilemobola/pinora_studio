@@ -853,9 +853,266 @@ async function syntheticStudioFixture() {
           error: null,
         };
       }
-      if (cmd === "open_repository_location" || cmd === "open_repository_url" || cmd === "open_template_path") {
+      if (
+        cmd === "open_repository_location" ||
+        cmd === "open_repository_url" ||
+        cmd === "open_template_path" ||
+        cmd === "open_cli_path"
+      ) {
         state.requests.push({ cmd, ...args });
         return;
+      }
+      if (cmd === "inspect_cli_workspace") {
+        state.cliInspectCalls = (state.cliInspectCalls || 0) + 1;
+        const repoSnap = await window.__TAURI_INTERNALS__.invoke(
+          "refresh_repository",
+          { repoId: "pinora_cli", includeRemote: false, forceRemote: false }
+        );
+        return {
+          executable: {
+            status: "incompatible",
+            configured_path: null,
+            resolved_path: "C:/Users/Owner/.cargo/bin/pinora.exe",
+            discovery_source: "path",
+            available: true,
+            reported_version: "Legacy (pre-contract)",
+            binary_name: "pinora.exe",
+            supported_commands: ["create", "build", "run", "add", "listcomponents"],
+            missing_capabilities: ["check", "test", "dev", "--template", "--ref"],
+            supports_json_output: false,
+            supports_provider_flags: false,
+            detail:
+              "Discovered an outdated Pinora CLI binary that does not support `--version` or current Studio workflow commands.",
+            provenance_note:
+              "Build provenance (source commit / dirty state) is not embedded in `--version` output and is treated as unknown.",
+            probe_error: null,
+            probe_ms: 38,
+            probe_cached: false,
+          },
+          source: {
+            available: true,
+            root_path: "C:/test/repos/pinora_cli",
+            path_source: "sibling",
+            crate_name: "pinora",
+            binary_name: "pinora",
+            manifest_version: "0.1.0",
+            edition: "2024",
+            clap_version: "=4.6.1",
+            source_commands: [
+              "module",
+              "project",
+              "init",
+              "info",
+              "status",
+              "doctor",
+              "config",
+              "source",
+              "profile",
+              "create",
+              "build",
+              "check",
+              "dev",
+              "test",
+              "run",
+              "flash",
+              "monitor",
+              "add",
+              "listcomponents",
+            ],
+            implemented_providers: [
+              "esp_idf_rust",
+              "rust",
+              "gpui",
+              "tauri",
+              "legacy_template",
+            ],
+            supports_versioned_config: true,
+            supports_versioned_projects: true,
+            supports_json_envelope: true,
+            docs: [
+              { title: "README.md", relative_path: "README.md", size_bytes: 3400 },
+            ],
+            error: null,
+          },
+          repository: repoSnap,
+          commands: [
+            {
+              id: "cli-cmd:create",
+              name: "create",
+              category: "project",
+              summary:
+                "Scaffold a Pinora project from a local template, Git source, or composable provider profile.",
+              invocation:
+                "pinora create <name> [--path <dir>] [--template <dir> | --ref <ref>] [--profile <name>]",
+              subcommands: [],
+              arguments: ["<name> (required, 3..100 ASCII identifier)"],
+              flags: ["--path <dir>", "--template <dir>", "--ref <ref>", "--profile <name>"],
+              prerequisites: ["Git (for remote templates) or local Template path"],
+              available_in_installed: true,
+              available_in_source: true,
+              studio_integrated: true,
+              writes_hardware: false,
+              evidence: "Verified in installed binary help & local `src/cli.rs`",
+              limitation: null,
+            },
+            {
+              id: "cli-cmd:project",
+              name: "project",
+              category: "project",
+              summary:
+                "Manage versioned project identity/location index (`projects.json`) and explicit schema migrations.",
+              invocation: "pinora project <subcommand>",
+              subcommands: ["list", "show", "migrate", "repair"],
+              arguments: [],
+              flags: ["--json", "--project <id|path>"],
+              prerequisites: ["CLI build with versioned project support"],
+              available_in_installed: false,
+              available_in_source: true,
+              studio_integrated: false,
+              writes_hardware: false,
+              evidence: "Declared in local `src/cli.rs` (not in installed binary)",
+              limitation:
+                "Present in local CLI source checkout, but not supported by the currently installed executable.",
+            },
+          ],
+          registry: {
+            pinora_home_override: null,
+            legacy_registry_path: "C:/Users/Owner/esp_rust_projects.json",
+            legacy_registry_exists: true,
+            legacy_registry_status: "valid",
+            legacy_entry_count: 1,
+            versioned_index_path: "C:/Users/Owner/.pinora/projects.json",
+            versioned_index_exists: false,
+            versioned_index_status: "missing",
+            versioned_schema_version: null,
+            versioned_entry_count: 0,
+            unresolved_legacy_count: 0,
+            duplicate_ids: [],
+            missing_count: 0,
+            invalid_count: 0,
+            entries: [
+              {
+                id: "11111111-1111-4111-8111-111111111111",
+                name: "garden_controller",
+                root: "C:/test/projects/garden_controller",
+                source: "legacy_registry",
+                status: "ok",
+                project_config_schema: "v1_flat",
+                project_config_path:
+                  "C:/test/projects/garden_controller/.pinora/project_config.json",
+                has_pinora_toml: true,
+                studio_project_key:
+                  "11111111-1111-4111-8111-111111111111|c:/test/projects/garden_controller",
+                note: null,
+              },
+            ],
+            consistency_summary: "1 healthy registered project across active CLI registries.",
+          },
+          configuration: {
+            path: "C:/Users/Owner/.pinora/config.json",
+            exists: false,
+            status: "using_defaults",
+            pinora_home_override: null,
+            schema_version: 1,
+            active_profile: "default",
+            profiles: [
+              {
+                name: "default",
+                is_active: true,
+                template: "classic_template",
+                firmware: null,
+                ui: null,
+                protocol: null,
+              },
+            ],
+            sources: [
+              {
+                name: "classic_template",
+                kind: "git",
+                provider: "legacy_template",
+                location: "https://github.com/Adeun-Ilemobola/Pinora_Templat.git",
+                reference: "main",
+                commit: null,
+                subdirectory: null,
+              },
+            ],
+            module_locations_count: 0,
+            defaults: {
+              firmware_toolchain: "esp-1.93 (built-in default)",
+              firmware_profile: "dev (built-in default)",
+            },
+            output_preferences: {
+              progress: "json-lines (built-in default)",
+            },
+            openable: false,
+            error: null,
+          },
+          providers: [
+            {
+              id: "gpui",
+              display_name: "Native Rust GPUI Desktop",
+              component_role: "ui",
+              output_path: "UI_GPUI",
+              status: "implemented_in_source",
+              verified_in_source: true,
+              verified_in_installed: false,
+              required_files: ["Cargo.toml (w/ gpui-kit)", "Cargo.lock", "src/main.rs", "src/lib.rs"],
+              configured_sources: [],
+              template_match: "Matches local `UI_GPUI` (Rust GPUI (gpui-kit))",
+              workflow_summary:
+                "Runs, builds, checks, and tests native GPUI companion via `cargo --locked`.",
+              note: "Implemented in local `pinora_cli` source, but not verified in the currently installed executable.",
+            },
+            {
+              id: "legacy_template",
+              display_name: "Legacy Monolithic Template",
+              component_role: "template",
+              output_path: "Firmware + protocol + UI",
+              status: "legacy_default",
+              verified_in_source: true,
+              verified_in_installed: false,
+              required_files: ["justfile", "pinora.toml", "UI/package.json"],
+              configured_sources: ["classic_template (git)"],
+              template_match:
+                "Local Template has `UI/` (legacy) AND `UI_GPUI/` (GPUI); legacy scaffold ignores `UI_GPUI/`.",
+              workflow_summary: "Classic full-tree scaffold via `scaffold.rs`.",
+              note: null,
+            },
+          ],
+          compatibility: [
+            {
+              id: "compat:gpui-provider",
+              area: "GPUI & Tauri UI Scaffolding (MOD-0007)",
+              status: "partial",
+              summary:
+                "GPUI provider implemented in `pinora_cli` source, not active in default/installed CLI (MOD-0007)",
+              detail:
+                "Local `pinora_cli/src/providers.rs` implements `gpui` (`UI_GPUI`), while built-in default uses `legacy_template`.",
+              evidence: "Source gpui=true · Installed gpui=false",
+            },
+          ],
+          diagnostics: [
+            {
+              id: "diag:cli-version-drift",
+              severity: "warning",
+              category: "version",
+              title: "Installed CLI executable differs from local `pinora_cli` source",
+              detail:
+                "Installed binary reports `Legacy (pre-contract)` (5 commands) whereas local source v0.1.0 declares 19 commands.",
+              remediation:
+                "Build or point Settings to an updated `pinora` binary manually.",
+            },
+          ],
+          metrics: {
+            total_ms: 112,
+            probe_ms: 38,
+            source_ms: 14,
+            from_cache: false,
+            github_requests: 0,
+          },
+          observed_at: Date.now(),
+          fingerprint: "fedcba9876543210",
+        };
       }
       if (cmd === "inspect_template_workspace") {
         state.templateInspectCalls = (state.templateInspectCalls || 0) + 1;
@@ -1967,6 +2224,79 @@ async function main() {
       .waitFor();
     await assertFitsViewport();
     await shot("template-light-1440");
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Graphite", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page.waitForFunction(() =>
+      document.documentElement.classList.contains("dark")
+    );
+    assertions += 2;
+
+    // 10c. CLI Management workspace (Ctrl+6): verify 0 eager startup calls, all 6 tabs, light/dark & 800x600.
+    const eagerCliCalls = await page.evaluate(
+      () => __TEST.state.cliInspectCalls || 0
+    );
+    assert.equal(
+      eagerCliCalls,
+      0,
+      "CLI workspace must be lazy-loaded, not probed on startup"
+    );
+    assertions += 1;
+
+    await page.keyboard.press("Control+6");
+    await page
+      .getByRole("heading", { name: "Pinora CLI.", exact: true })
+      .waitFor();
+    await page.getByText("Legacy (pre-contract)").first().waitFor();
+    await assertFitsViewport();
+    await shot("cli-dark-1440");
+    assertions += 2;
+
+    await page.getByRole("tab", { name: /^Commands/ }).click();
+    await page
+      .getByRole("textbox", { name: "Filter CLI commands" })
+      .fill("project");
+    await page.getByText("pinora project", { exact: true }).first().click();
+    await page.getByText("Missing in installed", { exact: true }).waitFor();
+    await shot("cli-commands-dark-1440");
+    assertions += 1;
+
+    await page.getByRole("tab", { name: /^Registry/ }).click();
+    await page.getByText("esp_rust_projects.json", { exact: true }).waitFor();
+    await page.getByText("projects.json", { exact: true }).waitFor();
+    assertions += 1;
+
+    await page.getByRole("tab", { name: /^Providers/ }).click();
+    await page.getByText("Native Rust GPUI Desktop", { exact: true }).waitFor();
+    await shot("cli-providers-dark-1440");
+    assertions += 1;
+
+    await page.getByRole("tab", { name: "Configuration", exact: true }).click();
+    await page.getByText("Using built-in defaults", { exact: true }).waitFor();
+    assertions += 1;
+
+    await page.getByRole("tab", { name: /^Compatibility/ }).click();
+    await page.getByText(/MOD-0007/).first().waitFor();
+    assertions += 1;
+
+    await page.getByRole("tab", { name: "Overview", exact: true }).click();
+    await page.setViewportSize({ width: 800, height: 600 });
+    await assertFitsViewport();
+    await shot("cli-dark-800");
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Paper", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains("dark")
+    );
+    await page.keyboard.press("Control+6");
+    await page
+      .getByRole("heading", { name: "Pinora CLI.", exact: true })
+      .waitFor();
+    await assertFitsViewport();
+    await shot("cli-light-1440");
     await page.keyboard.press("Control+,");
     await page.getByRole("button", { name: "Graphite", exact: true }).click();
     await page.getByRole("button", { name: "Save preferences", exact: true }).click();

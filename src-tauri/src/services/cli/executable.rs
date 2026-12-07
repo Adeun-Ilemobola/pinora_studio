@@ -283,10 +283,19 @@ fn classify_probe_results(
         && help_text.contains("profile")
         && help_text.contains("project");
 
-    let missing_capabilities: Vec<String> = required_studio_tokens()
-        .into_iter()
-        .filter(|tok| !help_text.contains(tok.as_str()))
-        .collect();
+    let is_clap_help = help_text.contains("Usage: pinora") && help_text.contains("Commands:");
+    let missing_capabilities: Vec<String> = if is_clap_help {
+        ["create", "build", "check", "test", "dev", "listcomponents"]
+            .into_iter()
+            .filter(|cmd| !parsed_cmds.iter().any(|c| c == cmd))
+            .map(str::to_string)
+            .collect()
+    } else {
+        required_studio_tokens()
+            .into_iter()
+            .filter(|tok| !help_text.contains(tok.as_str()))
+            .collect()
+    };
 
     let version_empty = ver_res.as_ref().ok().is_some_and(|v| v.trim().is_empty());
 

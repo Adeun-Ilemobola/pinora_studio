@@ -216,26 +216,51 @@ fn capture(mut command: Command) -> StudioResult<String> {
 
 /// Evaluates captured `--version` and `help` output to separate CLI discovery
 /// from CLI contract compatibility and identify known outdated Pinora binaries.
+/// Supports both the legacy hand-written help contract (`pinora check`, `--template`, `--ref`)
+/// and the clap v4+ help contract (`Usage: pinora` + `Commands:` listing required workflows).
 pub fn evaluate_cli_contract(
     version_output: StudioResult<String>,
     help_output: StudioResult<String>,
 ) -> (bool, bool, String, String) {
     match (version_output, help_output) {
         (Ok(version), Ok(help)) => {
-            let missing: Vec<&str> = REQUIRED_HELP_TOKENS
+            let legacy_missing: Vec<&str> = REQUIRED_HELP_TOKENS
                 .iter()
                 .copied()
                 .filter(|token| !help.contains(token))
                 .collect();
-            if missing.is_empty() {
+
+            let is_clap_help = help.contains("Usage: pinora") && help.contains("Commands:");
+            let clap_required = ["create", "build", "check", "test", "dev", "listcomponents"];
+            let clap_missing: Vec<&str> = if is_clap_help {
+                clap_required
+                    .iter()
+                    .copied()
+                    .filter(|cmd| !help_lists_command(&help, cmd))
+                    .collect()
+            } else {
+                vec![]
+            };
+
+            let compatible = legacy_missing.is_empty() || (is_clap_help && clap_missing.is_empty());
+            if compatible {
                 (
                     true,
                     false,
                     version,
-                    "Help contract matches the supported adapter. Tool presence does not prove firmware or board readiness."
-                        .into(),
+                    if is_clap_help {
+                        "Clap CLI help contract matches the supported Studio adapter. Tool presence does not prove firmware or board readiness."
+                    } else {
+                        "Help contract matches the supported adapter. Tool presence does not prove firmware or board readiness."
+                    }
+                    .into(),
                 )
             } else {
+                let missing = if is_clap_help {
+                    clap_missing
+                } else {
+                    legacy_missing
+                };
                 let reported_version = if version.trim().is_empty() {
                     "Legacy (no --version output)".into()
                 } else {
@@ -271,6 +296,14 @@ pub fn evaluate_cli_contract(
         }
         (Err(e), Err(_)) | (Ok(_), Err(e)) => (false, false, "Unknown".into(), e.to_string()),
     }
+}
+
+fn help_lists_command(help: &str, name: &str) -> bool {
+    help.lines().any(|line| {
+        line.split_whitespace()
+            .next()
+            .is_some_and(|tok| tok.eq_ignore_ascii_case(name))
+    })
 }
 
 pub fn diagnose(settings: &Settings) -> Diagnostics {
