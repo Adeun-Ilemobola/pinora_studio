@@ -1,18 +1,23 @@
 const { createRequire } = require("node:module");
+const { spawn } = require("node:child_process");
 const fs = require("node:fs/promises");
 const fsSync = require("node:fs");
+const http = require("node:http");
+const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-const BASE_URL = process.env.STUDIO_SMOKE_URL || "http://localhost:1420";
 const OUTPUT_DIR = path.resolve(
-  process.env.STUDIO_SMOKE_OUT || path.join(os.tmpdir(), "pinora-studio-ui-smoke")
+  process.env.STUDIO_SMOKE_OUT ||
+    path.join(os.tmpdir(), "pinora-studio-ui-smoke")
 );
 
 function resolvePlaywright() {
   if (process.env.PLAYWRIGHT_PACKAGE) {
-    const customRequire = createRequire(path.resolve(process.env.PLAYWRIGHT_PACKAGE));
+    const customRequire = createRequire(
+      path.resolve(process.env.PLAYWRIGHT_PACKAGE)
+    );
     try {
       return customRequire("playwright");
     } catch {
@@ -20,7 +25,7 @@ function resolvePlaywright() {
     }
   }
 
-  for (const pkg of ["playwright", "playwright-core"]) {
+  for (const pkg of ["playwright-core", "playwright"]) {
     try {
       return require(pkg);
     } catch {
@@ -29,7 +34,7 @@ function resolvePlaywright() {
   }
 
   throw new Error(
-    "Playwright is not installed. Set PLAYWRIGHT_PACKAGE to a Playwright package.json or install playwright-core in a local harness."
+    "Playwright is not installed. Run `bun install --frozen-lockfile` (includes playwright-core) or set PLAYWRIGHT_PACKAGE."
   );
 }
 
@@ -47,8 +52,8 @@ function detectBrowserExecutable() {
         ]
       : process.platform === "darwin"
         ? [
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
           ]
         : [
             "/usr/bin/chromium",
@@ -58,6 +63,85 @@ function detectBrowserExecutable() {
           ];
 
   return candidates.find(candidate => fsSync.existsSync(candidate));
+}
+
+function findFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+function waitForHttp(url, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve, reject) => {
+    const attempt = () => {
+      const req = http.get(url, res => {
+        res.resume();
+        if (res.statusCode && res.statusCode < 500) {
+          resolve();
+        } else if (Date.now() < deadline) {
+          setTimeout(attempt, 150);
+        } else {
+          reject(new Error(`Server at ${url} returned status ${res.statusCode}`));
+        }
+      });
+      req.on("error", () => {
+        if (Date.now() < deadline) {
+          setTimeout(attempt, 150);
+        } else {
+          reject(new Error(`Timed out waiting for Vite dev server at ${url}`));
+        }
+      });
+      req.end();
+    };
+    attempt();
+  });
+}
+
+async function ensureDevServer() {
+  if (process.env.STUDIO_SMOKE_URL) {
+    return { url: process.env.STUDIO_SMOKE_URL, stop: async () => {} };
+  }
+
+  const port = await findFreePort();
+  const url = `http://127.0.0.1:${port}`;
+  const repoRoot = path.resolve(__dirname, "..");
+  const viteBin = path.join(repoRoot, "node_modules", "vite", "bin", "vite.js");
+  const child = spawn(
+    process.execPath,
+    [viteBin, "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+    {
+      cwd: repoRoot,
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
+
+  let stderr = "";
+  child.stderr.on("data", chunk => {
+    stderr += chunk.toString();
+  });
+
+  try {
+    await waitForHttp(url);
+  } catch (err) {
+    child.kill();
+    throw new Error(`${err.message}\n${stderr}`);
+  }
+
+  return {
+    url,
+    stop: async () => {
+      if (!child.killed) {
+        child.kill();
+      }
+    },
+  };
 }
 
 async function syntheticStudioFixture() {
@@ -95,6 +179,13 @@ async function syntheticStudioFixture() {
         ui: `C:/test/${name}/UI/src/lib/Modules/Led/index.ts`,
         available: true,
         declared: true,
+      },
+      {
+        name: "dht22",
+        firmware: `C:/test/${name}/Firmware/src/modules/sensors/dht22.rs`,
+        ui: null,
+        available: true,
+        declared: false,
       },
     ],
     provenance: {
@@ -191,13 +282,23 @@ async function syntheticStudioFixture() {
     scenario: "success",
     directory: null,
     listOperationsCalls: 0,
+    loadWorkspaceCalls: 0,
+    fingerprintCalls: 0,
     fingerprintVersion: 1,
-    capabilities: { supports_tree_stop: true, platform: "windows" },
+    capabilities: JSON.parse(
+      localStorage.getItem("studio-capabilities") ||
+        JSON.stringify({ supports_tree_stop: true, platform: "windows" })
+    ),
   };
 
   const persist = () => {
     localStorage.setItem("studio-fixture", JSON.stringify(state.workspace));
     state.fingerprintVersion += 1;
+  };
+
+  const setCapabilities = caps => {
+    state.capabilities = caps;
+    localStorage.setItem("studio-capabilities", JSON.stringify(caps));
   };
 
   const emitEvent = (eventName, payload) => {
@@ -236,12 +337,14 @@ async function syntheticStudioFixture() {
         return structuredClone(state.capabilities);
       }
       if (cmd === "workspace_fingerprint") {
+        state.fingerprintCalls += 1;
         return {
           registry_stamp: `reg:${state.fingerprintVersion}`,
           store_stamp: `store:${state.fingerprintVersion}`,
         };
       }
       if (cmd === "load_workspace") {
+        state.loadWorkspaceCalls += 1;
         return structuredClone(state.workspace);
       }
       if (cmd === "list_operations") {
@@ -279,6 +382,20 @@ async function syntheticStudioFixture() {
         });
         return;
       }
+      if (cmd === "import_project") {
+        const key = `imported|${args.root.toLowerCase()}`;
+        if (!state.workspace.projects.some(p => p.key === key)) {
+          state.workspace.projects.push(
+            makeProject("imported_proj", "e772c119-5678-4abc-8abc-012345678901", {
+              key,
+              root: args.root,
+              registered: false,
+            })
+          );
+          persist();
+        }
+        return key;
+      }
       if (cmd === "plugin:dialog|open") return state.directory;
       if (cmd === "tool_diagnostics") {
         return {
@@ -288,7 +405,7 @@ async function syntheticStudioFixture() {
           compatible: true,
           outdated_cli: false,
           version: "pinora 0.1.0",
-          detail: "Synthetic diagnostics for browser-only UI verification.",
+          detail: "Synthetic diagnostics for mocked-IPC UI verification.",
           tools: ["just", "cargo", "bun", "git"].map(name => ({
             name,
             path: `C:/test/tools/${name}.exe`,
@@ -301,7 +418,7 @@ async function syntheticStudioFixture() {
         state.requests.push(args);
         return;
       }
-      if (cmd === "export_operation") return null;
+      if (cmd === "export_operation") return "C:/test/exports/operation.log";
       if (cmd === "start_operation") {
         state.readyAtStart = [...listeners.values()].some(
           listener => listener.event === "studio-operation-updated"
@@ -368,11 +485,8 @@ async function syntheticStudioFixture() {
                 : "synthetic warning",
               progress: null,
             });
-            emitOperationUpdate(
-              op.exit_code ? "failed" : "completed",
-              op
-            );
-          }, 350);
+            emitOperationUpdate(op.exit_code ? "failed" : "completed", op);
+          }, 300);
         }
         return structuredClone(op);
       }
@@ -390,11 +504,19 @@ async function syntheticStudioFixture() {
     },
   };
 
-  window.__TEST = { state, persist, emitEvent, emitOperationUpdate, listeners };
+  window.__TEST = {
+    state,
+    persist,
+    setCapabilities,
+    emitEvent,
+    emitOperationUpdate,
+    makeProject,
+    listeners,
+  };
 
   addEventListener("DOMContentLoaded", () => {
     const label = document.createElement("div");
-    label.textContent = "SYNTHETIC UI TEST · NOT NATIVE INTEGRATION";
+    label.textContent = "MOCKED IPC UI SMOKE · NOT NATIVE TAURI INTEGRATION";
     label.style.cssText =
       "position:fixed;bottom:2px;right:12px;z-index:1000;font:9px monospace;color:#81946f;pointer-events:none";
     document.body.append(label);
@@ -404,57 +526,102 @@ async function syntheticStudioFixture() {
 async function main() {
   const { chromium } = resolvePlaywright();
   const executablePath = detectBrowserExecutable();
+  if (!executablePath) {
+    throw new Error(
+      "No Chromium-family browser (Edge/Chrome/Chromium) detected. Set PLAYWRIGHT_EXECUTABLE_PATH."
+    );
+  }
   await fs.mkdir(OUTPUT_DIR, { recursive: true });
 
+  const server = await ensureDevServer();
   const browser = await chromium.launch({
     headless: true,
-    ...(executablePath ? { executablePath } : {}),
+    executablePath,
   });
+
   let assertions = 0;
+  const metrics = {};
 
   try {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
     });
     const errors = [];
+    const consoleErrors = [];
     page.on("pageerror", err => errors.push(err.message));
+    page.on("console", msg => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
     await page.addInitScript(syntheticStudioFixture);
-    await page.goto(BASE_URL);
+    await page.goto(server.url);
     await page
       .getByRole("heading", { name: "garden_controller", exact: true })
       .waitFor();
 
     const shot = name =>
       page.screenshot({ path: path.join(OUTPUT_DIR, `${name}.png`) });
+
     const assertFitsViewport = async () => {
       const dims = await page.evaluate(() => ({
         width: innerWidth,
         scroll: document.documentElement.scrollWidth,
       }));
-      assert.ok(dims.scroll <= dims.width, "No root horizontal clipping");
+      assert.ok(
+        dims.scroll <= dims.width,
+        `Horizontal overflow detected: scrollWidth=${dims.scroll} > innerWidth=${dims.width}`
+      );
       assertions += 1;
     };
 
-    // Verify zero idle polling (MOD-0006): list_operations must not increase while idle.
-    const callsAfterBoot = await page.evaluate(
-      () => __TEST.state.listOperationsCalls
-    );
-    await page.waitForTimeout(3000);
-    const callsAfterIdle = await page.evaluate(
-      () => __TEST.state.listOperationsCalls
+    // 1. Zero idle polling verification (MOD-0006, 3.2s idle window).
+    const beforeIdle = await page.evaluate(() => ({
+      listOps: __TEST.state.listOperationsCalls,
+      loads: __TEST.state.loadWorkspaceCalls,
+    }));
+    await page.waitForTimeout(3200);
+    const afterIdle = await page.evaluate(() => ({
+      listOps: __TEST.state.listOperationsCalls,
+      loads: __TEST.state.loadWorkspaceCalls,
+    }));
+    assert.equal(
+      afterIdle.listOps,
+      beforeIdle.listOps,
+      "Expected zero idle list_operations calls"
     );
     assert.equal(
-      callsAfterIdle,
-      callsAfterBoot,
-      "Expected zero idle list_operations polls"
+      afterIdle.loads,
+      beforeIdle.loads,
+      "Expected zero idle load_workspace calls"
     );
+    metrics.idleListOperationsDeltaOver3200ms =
+      afterIdle.listOps - beforeIdle.listOps;
+    metrics.idleLoadWorkspaceDeltaOver3200ms =
+      afterIdle.loads - beforeIdle.loads;
+    assertions += 2;
+
+    // 2. Focus-triggered external registry change detection via workspace_fingerprint.
+    await page.evaluate(() => {
+      const ext = __TEST.makeProject(
+        "external_cli_project",
+        "f772c119-5678-4abc-8abc-012345678901"
+      );
+      __TEST.state.workspace.projects.push(ext);
+      __TEST.persist();
+      window.dispatchEvent(new Event("focus"));
+    });
+    await page
+      .getByRole("heading", { name: "external_cli_project", exact: true })
+      .waitFor();
     assertions += 1;
 
     await shot("portfolio-dark-1440");
     await assertFitsViewport();
 
-    // Search, empty state, and grid/list views.
-    await page.getByRole("textbox", { name: "Search projects" }).fill("nothing_here");
+    // 3. Portfolio search, empty state, and grid/list views.
+    await page
+      .getByRole("textbox", { name: "Search projects" })
+      .fill("nothing_here");
     await page.getByRole("heading", { name: "No matching projects" }).waitFor();
     assertions += 1;
     await page.getByRole("button", { name: "Clear search and filters" }).click();
@@ -462,10 +629,10 @@ async function main() {
     await page.getByRole("button", { name: "List view", exact: true }).click();
     await page.locator(".project-list").waitFor();
     assertions += 1;
-    await shot("portfolio-list");
+    await shot("portfolio-list-dark-1440");
     await page.getByRole("button", { name: "Grid view", exact: true }).click();
 
-    // Project workspace architecture & planning.
+    // 4. Project Workspace tabs (Architecture, Sources, Plan, Identity).
     await page.getByRole("button", { name: /^garden_controller C:/ }).click();
     await page
       .getByRole("heading", { name: "The parts. And the connections." })
@@ -478,7 +645,18 @@ async function main() {
     assertions += 1;
     await shot("architecture-dark-1440");
 
-    await page.getByRole("button", { name: "Project plan", exact: false }).click();
+    await page
+      .getByRole("button", { name: "Source families", exact: false })
+      .click();
+    await page
+      .getByRole("textbox", { name: "Search source families" })
+      .fill("dht");
+    await page.getByRole("heading", { name: "dht22", exact: true }).waitFor();
+    assertions += 1;
+
+    await page
+      .getByRole("button", { name: "Project plan", exact: false })
+      .click();
     await page
       .getByRole("textbox", { name: "Project notes" })
       .fill("Updated synthetic note");
@@ -497,12 +675,33 @@ async function main() {
     assertions += 1;
     await shot("planning-dark-1440");
 
-    // Studio-only catalog removal confirmation.
+    // CLI-registered project must NOT show Studio catalog removal button.
+    await page
+      .getByRole("button", { name: "Identity & origin", exact: false })
+      .click();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Remove from Studio catalog", exact: true })
+        .count(),
+      0
+    );
+    assertions += 1;
+
+    // 5. Studio catalog removal (forget_catalog): cancel preserves, confirm removes & persists.
     await page.getByRole("button", { name: /^Projects \d/ }).click();
     await page.getByRole("button", { name: /^sandbox_notes C:/ }).click();
     await page
       .getByRole("button", { name: "Identity & origin", exact: false })
       .click();
+    await page
+      .getByRole("button", { name: "Remove from Studio catalog", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Remove from Studio catalog", exact: true })
+      .waitFor();
+    assertions += 1;
+
     await page
       .getByRole("button", { name: "Remove from Studio catalog", exact: true })
       .click();
@@ -512,28 +711,94 @@ async function main() {
     await page
       .getByRole("heading", { name: "garden_controller", exact: true })
       .waitFor();
+    assert.equal(
+      await page
+        .getByRole("heading", { name: "sandbox_notes", exact: true })
+        .count(),
+      0
+    );
     assertions += 1;
 
-    // Settings sync, reset, and theme toggle (MOD-0008).
-    await page.getByRole("button", { name: "Settings & tools", exact: true }).click();
+    // 6. Settings synchronization, Reset, non-conflicting merge, conflict banner & themes (MOD-0008).
+    await page
+      .getByRole("button", { name: "Settings & tools", exact: true })
+      .click();
     await page.getByText("CLI contract verified", { exact: true }).waitFor();
     assert.equal(
-      await page.getByRole("button", { name: "Save preferences", exact: true }).isDisabled(),
+      await page
+        .getByRole("button", { name: "Save preferences", exact: true })
+        .isDisabled(),
       true
     );
     assertions += 1;
     await shot("settings-dark-1440");
 
+    // Reset dirty edits.
     await page.getByRole("button", { name: "Paper", exact: true }).click();
     await page.getByRole("button", { name: "Reset", exact: true }).click();
     assert.equal(
-      await page.getByRole("button", { name: "Save preferences", exact: true }).isDisabled(),
+      await page
+        .getByRole("button", { name: "Save preferences", exact: true })
+        .isDisabled(),
       true
     );
     assertions += 1;
 
+    // Non-conflicting external update (view changes while editing cli_path) must NOT show conflict.
+    const cliInput = page.locator(".settings-form input").first();
+    await cliInput.fill("C:/custom/pinora.exe");
+    await page.evaluate(() => {
+      __TEST.state.workspace.store.settings.view = "list";
+      __TEST.persist();
+      __TEST.emitEvent("studio-workspace-changed", { reason: "settings_saved" });
+    });
+    await page.waitForTimeout(100);
+    assert.equal(await cliInput.inputValue(), "C:/custom/pinora.exe");
+    assert.equal(await page.locator(".settings-conflict").count(), 0);
+    assertions += 2;
+
+    // Conflicting external update on cli_path must show alert banner with Keep / Reload actions.
+    await page.evaluate(() => {
+      __TEST.state.workspace.store.settings.cli_path = "C:/external/pinora.exe";
+      __TEST.persist();
+      __TEST.emitEvent("studio-workspace-changed", { reason: "settings_saved" });
+    });
+    await page
+      .getByText("Saved settings changed outside this form", { exact: true })
+      .waitFor();
+    await shot("settings-conflict-dark-1440");
+    await page
+      .getByRole("button", { name: "Keep my edits", exact: true })
+      .click();
+    assert.equal(await cliInput.inputValue(), "C:/custom/pinora.exe");
+    assertions += 1;
+
+    // Trigger conflict again and test Reload saved.
+    await page.evaluate(() => {
+      __TEST.state.workspace.store.settings.cli_path = "C:/test/pinora.exe";
+      __TEST.persist();
+      __TEST.emitEvent("studio-workspace-changed", { reason: "settings_saved" });
+    });
+    await page
+      .getByText("Saved settings changed outside this form", { exact: true })
+      .waitFor();
+    await page
+      .getByRole("button", { name: "Reload saved", exact: true })
+      .click();
+    assert.equal(await cliInput.inputValue(), "C:/test/pinora.exe");
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Save preferences", exact: true })
+        .isDisabled(),
+      true
+    );
+    assertions += 2;
+
+    // Switch to light theme (Paper).
     await page.getByRole("button", { name: "Paper", exact: true }).click();
-    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Save preferences", exact: true })
+      .click();
     await page.waitForFunction(
       () => !document.documentElement.classList.contains("dark")
     );
@@ -543,7 +808,7 @@ async function main() {
     await page.getByRole("button", { name: /^Projects \d/ }).click();
     await shot("portfolio-light-1440");
 
-    // Responsive checks across 1280x800 and 800x600.
+    // 7. Responsive verification across 1280x800 and 800x600 (both themes).
     for (const [width, height] of [
       [1280, 800],
       [800, 600],
@@ -564,9 +829,13 @@ async function main() {
       await assertFitsViewport();
       await shot(`architecture-light-${width}`);
 
-      await page.getByRole("button", { name: "Settings & tools", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Settings & tools", exact: true })
+        .click();
       await page.getByRole("button", { name: "Graphite", exact: true }).click();
-      await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Save preferences", exact: true })
+        .click();
       await page.waitForFunction(() =>
         document.documentElement.classList.contains("dark")
       );
@@ -575,47 +844,95 @@ async function main() {
       await shot(`portfolio-dark-${width}`);
     }
 
-    // Repeated project creation lifecycle (MOD-0012).
+    // 8. Repeated project creation lifecycle (MOD-0012): success -> reopen -> active reopen -> failure recovery.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
       __TEST.state.scenario = "success";
     });
     await page.getByRole("button", { name: "New project", exact: true }).click();
-    await page.getByRole("textbox", { name: "Project name", exact: true }).fill("first_proj");
-    await page.getByRole("textbox", { name: "Parent directory", exact: false }).fill("C:/test");
+    await page
+      .getByRole("textbox", { name: "Project name", exact: true })
+      .fill("first_proj");
+    await page
+      .getByRole("textbox", { name: "Parent directory", exact: false })
+      .fill("C:/test");
     await page.getByRole("button", { name: /Local template/ }).click();
-    await page.getByRole("button", { name: "Create project", exact: true }).click();
-    await page.getByText("Process exited successfully.", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Create project", exact: true })
+      .click();
+    await page
+      .getByText("Process exited successfully.", { exact: true })
+      .waitFor();
+    await page
+      .getByRole("button", { name: "Close dialog", exact: true })
+      .click();
 
     // Reopening after completed run must reset and allow creating a second project.
     await page.getByRole("button", { name: "New project", exact: true }).click();
     assert.equal(
-      await page.getByRole("textbox", { name: "Project name", exact: true }).inputValue(),
+      await page
+        .getByRole("textbox", { name: "Project name", exact: true })
+        .inputValue(),
       ""
     );
     assert.equal(
-      await page.getByRole("button", { name: "Create project", exact: true }).isDisabled(),
+      await page
+        .getByRole("button", { name: "Create project", exact: true })
+        .isDisabled(),
       false
     );
-    assertions += 1;
+    assertions += 2;
 
-    // Live active run + tree stop via backend runtime_capabilities (MOD-0011).
-    await page.getByRole("textbox", { name: "Project name", exact: true }).fill("abc");
+    // Live active run: closing & reopening dialog MUST keep active run attached!
+    await page
+      .getByRole("textbox", { name: "Project name", exact: true })
+      .fill("abc");
     await page.evaluate(() => {
       __TEST.state.scenario = "running";
     });
-    await page.getByRole("button", { name: "Create project", exact: true }).click();
-    await page.getByText("Preparing project template", { exact: true }).waitFor();
+    await page
+      .getByRole("button", { name: "Create project", exact: true })
+      .click();
+    await page
+      .getByText("Preparing project template", { exact: true })
+      .waitFor();
     assert.equal(await page.evaluate(() => __TEST.state.readyAtStart), true);
     assert.equal(
       await page.locator("[role=progressbar]").getAttribute("aria-valuenow"),
       null
     );
-    assertions += 1;
+    assertions += 2;
     await shot("create-indeterminate-dark");
 
-    await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Close dialog", exact: true })
+      .click();
+    await page.getByRole("button", { name: "New project", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByText("Create abc", { exact: true })
+      .waitFor();
+    assertions += 1;
+    await page
+      .getByRole("button", { name: "Close dialog", exact: true })
+      .click();
+
+    // Close-blocked event notice during active work.
+    await page.evaluate(() => {
+      __TEST.emitEvent("studio-close-blocked", "Active operation");
+    });
+    await page
+      .getByText(
+        "Stop or finish the active operation before closing Studio.",
+        { exact: true }
+      )
+      .waitFor();
+    await page
+      .getByRole("button", { name: "Dismiss notice", exact: true })
+      .click();
+    assertions += 1;
+
+    // 9. Activity & tree stop via backend runtime_capabilities (MOD-0011).
     await page.getByRole("button", { name: "Activity", exact: true }).click();
     await page.getByRole("heading", { name: "Create abc", exact: true }).waitFor();
     await shot("active-run-dark");
@@ -623,7 +940,7 @@ async function main() {
     await page.getByText("Synthetic tree stopped", { exact: true }).waitFor();
     assertions += 1;
 
-    // Failure scenario + command palette + reduced motion.
+    // Failure scenario + stderr log filter + export log.
     await page.evaluate(() => {
       __TEST.state.scenario = "failure";
     });
@@ -638,8 +955,40 @@ async function main() {
     await page
       .getByText("late diagnostic: synthetic failure", { exact: true })
       .waitFor();
-    assertions += 1;
+    await page
+      .getByRole("combobox", { name: "Filter log stream" })
+      .selectOption("stderr");
+    await page
+      .getByText("late diagnostic: synthetic failure", { exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Export log", exact: true }).click();
+    await page
+      .getByText("Log exported to C:/test/exports/operation.log", {
+        exact: true,
+      })
+      .waitFor();
+    assertions += 3;
     await shot("failed-run-dark");
+
+    // 10. Global shortcuts & Command Palette.
+    await page.keyboard.press("Control+1");
+    await page
+      .getByRole("heading", { name: "Made here. Built next.", exact: true })
+      .waitFor();
+    await page.keyboard.press("Control+2");
+    await page
+      .getByRole("heading", { name: "The favorites.", exact: true })
+      .waitFor();
+    await page.keyboard.press("Control+3");
+    await page
+      .getByRole("heading", { name: "Every run has a story.", exact: true })
+      .waitFor();
+    await page.keyboard.press("Control+,");
+    await page
+      .getByRole("heading", { name: "Tools of the trade.", exact: true })
+      .waitFor();
+    await page.keyboard.press("Control+1");
+    assertions += 4;
 
     await page.keyboard.press("Control+k");
     await page.getByRole("dialog").waitFor();
@@ -652,7 +1001,36 @@ async function main() {
     assert.equal(await page.getByRole("dialog").count(), 0);
     assertions += 1;
 
-    // Registry error + empty state + reduced motion.
+    // 11. Non-Windows runtime_capabilities hides Stop process tree and shows platform note.
+    await page.evaluate(() => {
+      __TEST.setCapabilities({ supports_tree_stop: false, platform: "linux" });
+    });
+    await page.reload();
+    await page
+      .getByRole("heading", { name: "garden_controller", exact: true })
+      .waitFor();
+    await page.evaluate(() => {
+      __TEST.state.scenario = "running";
+    });
+    await page.getByRole("button", { name: /^garden_controller C:/ }).click();
+    await page.getByRole("button", { name: /Check project/ }).click();
+    await page
+      .getByText("Process tree stop unavailable on this platform", {
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Stop process tree" }).count(),
+      0
+    );
+    assertions += 1;
+
+    // Restore Windows capabilities for remaining reloads.
+    await page.evaluate(() => {
+      __TEST.setCapabilities({ supports_tree_stop: true, platform: "windows" });
+    });
+
+    // 12. Registry error, empty state, and reduced motion.
     await page.evaluate(() => {
       __TEST.state.workspace.registry_error =
         "Synthetic corrupted registry; original preserved.";
@@ -678,31 +1056,40 @@ async function main() {
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(
       await page.evaluate(
-        () => getComputedStyle(document.querySelector(".workbench-drawing")).animationName
+        () =>
+          getComputedStyle(document.querySelector(".workbench-drawing"))
+            .animationName
       ),
       "none"
     );
     assertions += 1;
 
-    assert.deepEqual(errors, []);
+    assert.deepEqual(errors, [], `Uncaught page errors: ${errors.join("; ")}`);
+    assert.deepEqual(
+      consoleErrors,
+      [],
+      `Console errors: ${consoleErrors.join("; ")}`
+    );
+
+    const summary = {
+      passed: assertions,
+      pageErrors: errors,
+      consoleErrors,
+      browserExecutable: executablePath,
+      outputDir: OUTPUT_DIR,
+      metrics,
+      category: "Mocked IPC integration & UI smoke (NOT native Tauri runtime)",
+    };
     await fs.writeFile(
       path.join(OUTPUT_DIR, "results.json"),
-      JSON.stringify(
-        {
-          passed: assertions,
-          pageErrors: errors,
-          outputDir: OUTPUT_DIR,
-          note: "Synthetic browser verification (NOT native Tauri integration).",
-        },
-        null,
-        2
-      )
+      JSON.stringify(summary, null, 2)
     );
     console.log(
-      `Passed ${assertions} synthetic UI interaction/layout assertions; no page errors. Output: ${OUTPUT_DIR}`
+      `Passed ${assertions} mocked-IPC UI smoke assertions (0 page/console errors). Idle list_operations delta: ${metrics.idleListOperationsDeltaOver3200ms}. Output: ${OUTPUT_DIR}`
     );
   } finally {
     await browser.close();
+    await server.stop();
   }
 }
 
