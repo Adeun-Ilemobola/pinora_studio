@@ -853,9 +853,362 @@ async function syntheticStudioFixture() {
           error: null,
         };
       }
-      if (cmd === "open_repository_location" || cmd === "open_repository_url") {
+      if (cmd === "open_repository_location" || cmd === "open_repository_url" || cmd === "open_template_path") {
         state.requests.push({ cmd, ...args });
         return;
+      }
+      if (cmd === "inspect_template_workspace") {
+        state.templateInspectCalls = (state.templateInspectCalls || 0) + 1;
+        const repoSnap = await window.__TAURI_INTERNALS__.invoke(
+          "refresh_repository",
+          { repoId: "pinora_template", includeRemote: false, forceRemote: false }
+        );
+        return {
+          template_name: "Pinora_Template",
+          declared_version: "0.8.0-alpha",
+          root_path: "C:/test/repos/Pinora_Templat",
+          path_source: "sibling",
+          workspace_status: "ready",
+          repository: repoSnap,
+          manifest: {
+            status: "valid",
+            relative_path: "pinora.toml",
+            schema_version: 1,
+            project_name: "Pinora_Template",
+            project_version: "0.8.0-alpha",
+            declared_paths: {
+              firmware: "Firmware_Templates",
+              ui: "UI",
+              config: ".espConfig",
+            },
+            ui_config: {},
+            firmware_config: {},
+            protocol_config: {},
+            extra_fields: [],
+            error: null,
+          },
+          components: [
+            {
+              id: "firmware",
+              name: "Firmware_Templates",
+              category: "firmware",
+              origin: "declared_and_discovered",
+              availability: "available",
+              relative_path: "Firmware_Templates",
+              absolute_path: "C:/test/repos/Pinora_Templat/Firmware_Templates",
+              framework: "ESP-IDF (Rust)",
+              language: "Rust",
+              package_name: "Firmware_Templates",
+              declared_version: "0.8.0-alpha",
+              build_system: "Cargo + ESP-IDF",
+              entry_point: "Firmware_Templates/src/main.rs",
+              description: "Embedded ESP32 Rust firmware workspace.",
+              manifest_files: ["Firmware_Templates/Cargo.toml"],
+              config_files: [
+                "Firmware_Templates/.cargo/config.toml",
+                "Firmware_Templates/rust-toolchain.toml",
+                "Firmware_Templates/sdkconfig.defaults",
+              ],
+              dependencies: ["pinora-protocol", "esp-idf-svc"],
+              notes: ["Configured Rust target: xtensa-esp32-espidf"],
+              github_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/tree/feature/ui-gpui-migration/Firmware_Templates",
+            },
+            {
+              id: "protocol",
+              name: "pinora-protocol",
+              category: "protocol",
+              origin: "discovered_additional",
+              availability: "available",
+              relative_path: "protocol",
+              absolute_path: "C:/test/repos/Pinora_Templat/protocol",
+              framework: "Rust Library Crate",
+              language: "Rust",
+              package_name: "pinora-protocol",
+              declared_version: "0.8.0-alpha",
+              build_system: "Cargo",
+              entry_point: "protocol/src/lib.rs",
+              description: "Shared wire types, line framing, and HMAC auth.",
+              manifest_files: ["protocol/Cargo.toml"],
+              config_files: [],
+              dependencies: ["serde", "serde_json"],
+              notes: [],
+              github_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/tree/feature/ui-gpui-migration/protocol",
+            },
+            {
+              id: "comp:ui",
+              name: "Tauri Desktop UI (UI)",
+              category: "ui",
+              origin: "declared_and_discovered",
+              availability: "available",
+              relative_path: "UI",
+              absolute_path: "C:/test/repos/Pinora_Templat/UI",
+              framework: "Tauri 2 + React + Vite",
+              language: "TypeScript + Rust",
+              package_name: "ui",
+              declared_version: "0.8.0-alpha",
+              build_system: "Bun + Vite + Cargo (Tauri 2)",
+              entry_point: "UI/src/main.tsx",
+              description: "Tauri 2 + React desktop UI implementation.",
+              manifest_files: ["UI/package.json", "UI/src-tauri/Cargo.toml"],
+              config_files: ["UI/src-tauri/tauri.conf.json"],
+              dependencies: ["react", "pinora-protocol"],
+              notes: [],
+              github_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/tree/feature/ui-gpui-migration/UI",
+            },
+            {
+              id: "comp:ui-gpui",
+              name: "GPUI Desktop Companion (UI_GPUI)",
+              category: "ui",
+              origin: "discovered_additional",
+              availability: "available",
+              relative_path: "UI_GPUI",
+              absolute_path: "C:/test/repos/Pinora_Templat/UI_GPUI",
+              framework: "Rust GPUI (gpui-kit)",
+              language: "Rust",
+              package_name: "pinora-studio",
+              declared_version: "0.8.0-alpha",
+              build_system: "Cargo",
+              entry_point: "UI_GPUI/src/main.rs",
+              description:
+                "Native Rust GPUI desktop workspace for Pinora ESP32 hardware",
+              manifest_files: ["UI_GPUI/Cargo.toml"],
+              config_files: [],
+              dependencies: ["pinora-protocol", "gpui-kit"],
+              notes: [
+                "Crate `pinora-studio` in `UI_GPUI/Cargo.toml` is the Template's native Rust GPUI ESP32 hardware companion app — distinct from this standalone Pinora Studio project-management workbench.",
+              ],
+              github_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/tree/feature/ui-gpui-migration/UI_GPUI",
+            },
+          ],
+          firmware: {
+            root_relative_path: "Firmware_Templates",
+            variants: [
+              {
+                id: "firmware",
+                name: "Firmware_Templates",
+                relative_path: "Firmware_Templates",
+                crate_name: "Firmware_Templates",
+                version: "0.8.0-alpha",
+                edition: "2021",
+                rust_version: "1.88",
+                toolchain_channel: "esp-1.93",
+                target_triple: "xtensa-esp32-espidf",
+                mcu: "esp32",
+                esp_idf_version: "v5.5.3",
+                target_dir_override: "C:/t",
+                runner: "espflash flash --monitor",
+                cargo_workspace: false,
+                entry_point: "Firmware_Templates/src/main.rs",
+                protocol_dependency: "pinora-protocol (../protocol)",
+                protocol_features: ["auth"],
+                key_dependencies: ["pinora-protocol", "esp-idf-svc"],
+                patched_crates: ["esp-idf-sys", "esp-idf-hal", "esp-idf-svc"],
+                config_files: [
+                  "Firmware_Templates/Cargo.toml",
+                  "Firmware_Templates/.cargo/config.toml",
+                ],
+                build_commands: ["just build-firmware", "just check-firmware"],
+              },
+            ],
+            transports: ["USB Serial", "Bluetooth SPP", "Wi-Fi TCP"],
+            module_families: {
+              actuators: ["led", "servo", "stepper"],
+              sensors: ["button", "imu", "rangefinder", "rfid"],
+              composite: ["hc595", "lidar"],
+            },
+            board_files: ["Firmware_Templates/src/board/mod.rs"],
+            docs: ["Firmware_Templates/BLUETOOTH_TRANSPORT.md"],
+          },
+          protocol: {
+            relative_path: "protocol",
+            crate_name: "pinora-protocol",
+            version: "0.8.0-alpha",
+            edition: "2024",
+            wire_version: null,
+            wire_version_note:
+              "Wire version is not declared as a Cargo manifest field; `src/lib.rs` documents Protocol v2.",
+            features: ["auth"],
+            public_modules: ["auth", "command", "framing", "module"],
+            entry_point: "protocol/src/lib.rs",
+            dependencies: ["serde", "serde_json"],
+            test_files: ["protocol/tests/wire_format.rs"],
+            docs: [],
+            verified_consumers: ["firmware", "comp:ui", "comp:ui-gpui"],
+            github_url:
+              "https://github.com/Adeun-Ilemobola/Pinora_Templat/tree/feature/ui-gpui-migration/protocol",
+          },
+          ui_variants: [
+            {
+              id: "comp:ui",
+              display_name: "Tauri Desktop UI (UI)",
+              relative_path: "UI",
+              framework: "Tauri 2 + React + Vite",
+              language: "TypeScript + Rust",
+              package_name: "ui",
+              declared_version: "0.8.0-alpha",
+              build_tooling: "Bun + Vite + Cargo (Tauri 2)",
+              entry_point: "UI/src/main.tsx",
+              config_files: ["UI/src-tauri/tauri.conf.json"],
+              manifest_files: ["UI/package.json", "UI/src-tauri/Cargo.toml"],
+              protocol_integration: "pinora-protocol (../../protocol)",
+              protocol_features: ["auth"],
+              dev_commands: ["just legacy-ui-run", "bun run dev"],
+              available_locally: true,
+              declared_in_manifest: true,
+              targeted_by_default_just: false,
+              product_identity_note: null,
+              github_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/tree/feature/ui-gpui-migration/UI",
+            },
+            {
+              id: "comp:ui-gpui",
+              display_name: "GPUI Desktop Companion (UI_GPUI)",
+              relative_path: "UI_GPUI",
+              framework: "Rust GPUI (gpui-kit)",
+              language: "Rust",
+              package_name: "pinora-studio",
+              declared_version: "0.8.0-alpha",
+              build_tooling: "Cargo (Rust stable)",
+              entry_point: "UI_GPUI/src/main.rs",
+              config_files: [],
+              manifest_files: ["UI_GPUI/Cargo.toml"],
+              protocol_integration: "pinora-protocol (../protocol)",
+              protocol_features: ["auth"],
+              dev_commands: ["just run-ui", "just test-ui"],
+              available_locally: true,
+              declared_in_manifest: false,
+              targeted_by_default_just: true,
+              product_identity_note:
+                "Crate `pinora-studio` in `UI_GPUI/Cargo.toml` is the Template's native Rust GPUI ESP32 hardware companion app — distinct from this standalone Pinora Studio project-management workbench.",
+              github_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/tree/feature/ui-gpui-migration/UI_GPUI",
+            },
+          ],
+          configs: [
+            {
+              id: "cfg:pinora.toml",
+              name: "pinora.toml",
+              relative_path: "pinora.toml",
+              category: "manifest",
+              status: "valid",
+              summary: "schema v1 · Pinora_Template 0.8.0-alpha · 3 declared path(s)",
+              error: null,
+              openable: true,
+            },
+            {
+              id: "cfg:justfile",
+              name: "justfile",
+              relative_path: "justfile",
+              category: "build",
+              status: "valid",
+              summary: "22 recipes · 5 aliases · default UI: UI_GPUI",
+              error: null,
+              openable: true,
+            },
+          ],
+          commands: [
+            {
+              id: "just:run-ui",
+              name: "run-ui",
+              invocation: "just run-ui",
+              description: "Incrementally build and run native GPUI companion.",
+              source: "justfile",
+              component_id: "comp:ui-gpui",
+              working_dir: ".",
+              prerequisites: ["just", "Rust / Cargo toolchain"],
+              ui_variant: "GPUI Desktop Companion (UI_GPUI)",
+              category: "run",
+              available: true,
+              writes_hardware: false,
+              limitation: null,
+            },
+            {
+              id: "just:flash",
+              name: "flash",
+              invocation: "just flash",
+              description: "Build and flash an ESP32 board.",
+              source: "justfile",
+              component_id: "firmware",
+              working_dir: ".",
+              prerequisites: [
+                "just",
+                "ESP-IDF Rust toolchain (esp-1.93)",
+                "Connected ESP32 hardware",
+              ],
+              ui_variant: null,
+              category: "hardware",
+              available: true,
+              writes_hardware: true,
+              limitation:
+                "Writes or probes physical ESP32 hardware; inspect-only in Studio Phase 06.",
+            },
+          ],
+          relationships: [
+            {
+              id: "rel:dep:firmware:protocol",
+              from_id: "firmware",
+              from_label: "Firmware_Templates",
+              to_id: "protocol",
+              to_label: "pinora-protocol",
+              kind: "declared_dependency",
+              label: "Depends on `pinora-protocol` (features: auth)",
+              evidence: "Cargo.toml path dependency `pinora-protocol` -> `../protocol`",
+            },
+            {
+              id: "rel:justfile:default-ui:comp:ui-gpui",
+              from_id: "build:justfile",
+              from_label: "justfile",
+              to_id: "comp:ui-gpui",
+              to_label: "GPUI Desktop Companion (UI_GPUI)",
+              kind: "build_orchestration",
+              label: "Default UI recipes (`run-ui`, `build-ui`, `check-ui`)",
+              evidence: "justfile references `UI_GPUI/` in default UI recipes",
+            },
+          ],
+          docs: [
+            {
+              id: "doc:README.md",
+              title: "README.md",
+              relative_path: "README.md",
+              category: "readme",
+              size_bytes: 4096,
+              github_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/blob/feature/ui-gpui-migration/README.md",
+            },
+          ],
+          tests: [
+            {
+              id: "test:firmware-host",
+              name: "pinora-firmware-host-tests",
+              relative_path: "tests/firmware-host",
+              category: "firmware_host",
+              runner_hint: "just test-firmware-host",
+              file_count: 18,
+              note: "Host-side tests compiling hardware-independent firmware modules.",
+            },
+          ],
+          diagnostics: [
+            {
+              id: "diag:mod0007-ui-config-mismatch",
+              severity: "warning",
+              category: "compatibility",
+              title:
+                "UI configuration discrepancy between `pinora.toml` and `justfile` (MOD-0007)",
+              detail:
+                "`pinora.toml` declares `[paths].ui = \"UI\"`, while `justfile` targets `UI_GPUI` for default UI recipes.",
+              relative_path: "pinora.toml",
+              remediation:
+                "Review UI variant selection before scaffolding or updating `pinora_cli`.",
+            },
+          ],
+          observed_at: Date.now(),
+          from_cache: false,
+          fingerprint: "abcdef0123456789",
+        };
       }
       if (cmd === "export_operation") return "C:/test/exports/operation.log";
       if (cmd === "start_operation") {
@@ -1541,6 +1894,86 @@ async function main() {
     await page.waitForFunction(
       () => document.documentElement.classList.contains("dark")
     );
+
+    // Verify Template workspace was NOT eagerly inspected before visiting Template.
+    const eagerTemplateCalls = await page.evaluate(
+      () => __TEST.state.templateInspectCalls || 0
+    );
+    assert.equal(
+      eagerTemplateCalls,
+      0,
+      "Template workspace must be lazy-loaded, not fetched on startup"
+    );
+    assertions += 1;
+
+    // 10b. Template Workspace navigation (Ctrl+5), tabs, responsive & light/dark verification.
+    await page.keyboard.press("Control+5");
+    await page
+      .getByRole("heading", { name: "Pinora_Template.", exact: true })
+      .waitFor();
+    await page
+      .getByRole("heading", { name: "GPUI Desktop Companion (UI_GPUI)", exact: true })
+      .waitFor();
+    await assertFitsViewport();
+    await shot("template-dark-1440");
+    assertions += 2;
+
+    await page.getByRole("tab", { name: /^Components/ }).click();
+    await page.getByText("ESP32 firmware configuration", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Inspect" }).first().click();
+    await page.getByText("Protocol crate details", { exact: true }).waitFor();
+    await shot("template-components-dark-1440");
+    assertions += 2;
+
+    await page.getByRole("tab", { name: "Configuration", exact: true }).click();
+    await page.getByText("Valid TOML", { exact: true }).waitFor();
+    assertions += 1;
+
+    await page.getByRole("tab", { name: /^Commands/ }).click();
+    await page
+      .getByRole("textbox", { name: "Filter development commands" })
+      .fill("flash");
+    await page.getByText("Hardware write", { exact: true }).waitFor();
+    await shot("template-commands-dark-1440");
+    assertions += 1;
+
+    await page.getByRole("tab", { name: "Docs & tests", exact: true }).click();
+    await page.getByText("pinora-firmware-host-tests", { exact: true }).waitFor();
+    assertions += 1;
+
+    await page.getByRole("tab", { name: /^Diagnostics/ }).click();
+    await page
+      .getByText(/MOD-0007/)
+      .first()
+      .waitFor();
+    assertions += 1;
+
+    // Responsive 800x600 and Paper light theme checks on Template Workspace.
+    await page.getByRole("tab", { name: "Overview", exact: true }).click();
+    await page.setViewportSize({ width: 800, height: 600 });
+    await assertFitsViewport();
+    await shot("template-dark-800");
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Paper", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains("dark")
+    );
+    await page.keyboard.press("Control+5");
+    await page
+      .getByRole("heading", { name: "Pinora_Template.", exact: true })
+      .waitFor();
+    await assertFitsViewport();
+    await shot("template-light-1440");
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Graphite", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page.waitForFunction(() =>
+      document.documentElement.classList.contains("dark")
+    );
+    assertions += 2;
 
     await page.keyboard.press("Control+,");
     await page

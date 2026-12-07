@@ -149,7 +149,7 @@ export function TemplatePage({ onOpenRepository }: TemplatePageProps) {
         title={snapshot ? `${snapshot.template_name}.` : "Pinora Template."}
         description="Read-only local Template discovery covering ESP32 firmware, shared protocol, desktop UI variants, configuration, and development commands."
         actions={
-          <>
+          <div className="actions">
             <button
               type="button"
               className="btn"
@@ -202,7 +202,7 @@ export function TemplatePage({ onOpenRepository }: TemplatePageProps) {
                 </button>
               </>
             )}
-          </>
+          </div>
         }
       />
 
@@ -343,7 +343,11 @@ export function TemplatePage({ onOpenRepository }: TemplatePageProps) {
                 />
               </div>
 
-              <div className="tabs" role="tablist" style={{ marginBottom: 14 }}>
+              <nav
+                className="workspace-tabs"
+                role="tablist"
+                aria-label="Template views"
+              >
                 <button
                   type="button"
                   role="tab"
@@ -363,9 +367,7 @@ export function TemplatePage({ onOpenRepository }: TemplatePageProps) {
                 >
                   <Cpu size={14} />
                   Components
-                  <span className="tab-count">
-                    {snapshot.components.length}
-                  </span>
+                  <span>{snapshot.components.length}</span>
                 </button>
                 <button
                   type="button"
@@ -386,7 +388,7 @@ export function TemplatePage({ onOpenRepository }: TemplatePageProps) {
                 >
                   <Terminal size={14} />
                   Commands
-                  <span className="tab-count">{snapshot.commands.length}</span>
+                  <span>{snapshot.commands.length}</span>
                 </button>
                 <button
                   type="button"
@@ -408,12 +410,10 @@ export function TemplatePage({ onOpenRepository }: TemplatePageProps) {
                   <AlertTriangle size={14} />
                   Diagnostics
                   {snapshot.diagnostics.length > 0 && (
-                    <span className="tab-count">
-                      {snapshot.diagnostics.length}
-                    </span>
+                    <span>{snapshot.diagnostics.length}</span>
                   )}
                 </button>
-              </div>
+              </nav>
 
               {tab === "overview" && (
                 <TemplateOverview

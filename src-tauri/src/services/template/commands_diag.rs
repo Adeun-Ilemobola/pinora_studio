@@ -158,16 +158,15 @@ pub fn parse_justfile(root: &Path, ui_variants: &[UiVariantInfo]) -> JustfileAna
         let lower_body = joined_body.to_ascii_lowercase();
         let lower_name = name.to_ascii_lowercase();
 
-        // Detect referenced UI variant directories from recipe body.
+        // Detect referenced UI variant directories from recipe body using longest-first
+        // token-boundary matching so `UI/` never matches the tail of `UI_GPUI/`.
+        let mut sorted_variants: Vec<&UiVariantInfo> = ui_variants.iter().collect();
+        sorted_variants.sort_by_key(|a| std::cmp::Reverse(a.relative_path.len()));
+
         let mut matched_ui: Option<String> = None;
-        for variant in ui_variants {
+        for variant in sorted_variants {
             let rel = normalize_rel_path(&variant.relative_path);
-            let rel_slash = format!("{rel}/");
-            let cd_pat = format!("cd {rel}");
-            if joined_body.contains(&rel_slash)
-                || joined_body.contains(&cd_pat)
-                || joined_body.contains(&format!("{rel}\\"))
-            {
+            if body_references_dir(&joined_body, &rel) {
                 matched_ui = Some(variant.display_name.clone());
                 if matches!(
                     lower_name.as_str(),
@@ -319,6 +318,37 @@ pub fn parse_justfile(root: &Path, ui_variants: &[UiVariantInfo]) -> JustfileAna
     });
 
     analysis
+}
+
+/// Checks whether a `justfile` recipe body references `dir` as a standalone path token
+/// (e.g. `cd UI`, `UI/Cargo.toml`, `--manifest-path UI_GPUI/Cargo.toml`) without
+/// accidentally matching a suffix of another identifier like `UI_GPUI/`.
+fn body_references_dir(body: &str, dir: &str) -> bool {
+    if dir.is_empty() {
+        return false;
+    }
+    let bytes = body.as_bytes();
+    let needle = dir.as_bytes();
+    let mut start = 0;
+    while let Some(pos) = body[start..].find(dir) {
+        let abs = start + pos;
+        let end = abs + needle.len();
+        let left_ok = abs == 0
+            || matches!(
+                bytes[abs - 1],
+                b' ' | b'\t' | b'\n' | b'\r' | b'=' | b'"' | b'\'' | b'('
+            );
+        let right_ok = end == bytes.len()
+            || matches!(
+                bytes[end],
+                b'/' | b'\\' | b' ' | b'\t' | b'\n' | b'\r' | b'"' | b'\'' | b')' | b'&' | b';'
+            );
+        if left_ok && right_ok {
+            return true;
+        }
+        start = abs + 1;
+    }
+    false
 }
 
 /// Builds verified configuration, compatibility (`MOD-0007`), branch, and structure diagnostics.

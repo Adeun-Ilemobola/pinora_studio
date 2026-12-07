@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "bun test test/domain.test.ts test/state.test.ts test/repositories.test.ts",
+    "test": "bun test test/domain.test.ts test/state.test.ts test/repositories.test.ts test/template.test.ts",
     "test:ui": "node test/ui-smoke.cjs",
     "check:versions": "node test/check-versions.cjs"
   },

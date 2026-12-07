@@ -6,6 +6,23 @@
   max-width: 1180px;
 }
 
+.template-page .page-heading {
+  flex-wrap: wrap;
+  gap: 14px 20px;
+}
+
+.template-page .page-heading > div:first-child {
+  flex: 1 1 320px;
+  min-width: 240px;
+}
+
+.template-page .page-heading .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .template-context-bar {
   display: flex;
   align-items: center;
