@@ -806,6 +806,15 @@ async function main() {
     await shot("settings-light-1440");
 
     await page.getByRole("button", { name: /^Projects \d/ }).click();
+    assert.equal(
+      await page.evaluate(
+        () => document.getElementById("main-content")?.scrollTop ?? -1
+      ),
+      0,
+      "Expected main content scrollTop to reset on route navigation"
+    );
+    assertions += 1;
+    await page.waitForTimeout(200);
     await shot("portfolio-light-1440");
 
     // 7. Responsive verification across 1280x800 and 800x600 (both themes).
@@ -821,7 +830,11 @@ async function main() {
       await page
         .getByRole("heading", { name: "garden_controller", exact: true })
         .waitFor();
+      await page.waitForFunction(
+        () => !document.documentElement.classList.contains("dark")
+      );
       await page.setViewportSize({ width, height });
+      await page.waitForTimeout(200);
       await assertFitsViewport();
       await shot(`portfolio-light-${width}`);
 
