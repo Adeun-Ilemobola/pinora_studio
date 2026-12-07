@@ -1,6 +1,6 @@
 # Pinora Studio Modernization — Architecture Decisions
 
-Last updated: 2026-12-06 (Phase 03 Complete)  
+Last updated: 2026-12-06 (Phase 04 Complete)  
 Active branch: `feature/studio-modernization` (baseline `94631d5991f55f411e51d29b274c9e94d03ae3f0` preserved)
 
 ## Retained Decisions from Historical Audit (`audit/documentation/DECISIONS.md`)
@@ -101,3 +101,13 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
 - **Date:** 2026-12-06 (Phase 03)
 - **Context:** `forget_catalog` existed on the backend (`MOD-0008`), allowing removal of Studio-only catalog entries (`!project.registered`), but had no UI trigger.
 - **Decision:** Expose `"Remove from Studio catalog"` exclusively in `IdentityTab` when `!project.registered`, requiring explicit two-step confirmation (`Remove from Studio catalog` → `Confirm removal`) and clearly stating that files on disk and the Pinora CLI registry are never deleted or modified.
+
+### M-0016 — Portable Mocked-IPC UI Smoke Runner via `playwright-core` (`devDependency`)
+- **Date:** 2026-12-06 (Phase 04)
+- **Context:** `test/ui-smoke.cjs` previously depended on a hardcoded external AI runtime path (`codex-runtimes`) and hardcoded Chrome executable, making automated UI smoke execution non-reproducible.
+- **Decision:** Add `playwright-core` (1 lockfile package, zero browser download) as a `devDependency`, expose `bun run test:ui`, auto-spawn an ephemeral Vite server, auto-detect system Edge/Chrome/Chromium, write screenshots to `os.tmpdir()` by default, and explicitly label results as mocked-IPC UI verification (separate from native Tauri integration).
+
+### M-0017 — Preserve `com.adeun.pinora_studio` Bundle Identifier Until Authorized Migration
+- **Date:** 2026-12-06 (Phase 04)
+- **Context:** `bun run tauri build` fails installer bundling because `tauri.conf.json` specifies `"identifier": "com.adeun.pinora_studio"` (underscore disallowed by Tauri 2 bundlers), whereas `app_data_dir()` maps directly to `%APPDATA%\com.adeun.pinora_studio\studio.json`.
+- **Decision:** Do not silently rename the bundle identifier during stabilization, which could orphan existing user `studio.json` stores. Register as `MOD-0017` and schedule a maintainer-approved rename to `com.adeun.pinora-studio` with explicit legacy-directory fallback/migration in Phase 09/10.
