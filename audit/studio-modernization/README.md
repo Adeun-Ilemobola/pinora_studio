@@ -30,7 +30,7 @@ Centralized documentation cache, architectural ledger, phase reports, and Git ch
 | Phase 07 — CLI management | [phase-07-cli-management](phases/phase-07-cli-management/README.md) | Complete (`cae23ba`) |
 | Phase 08 — Project management | [phase-08-project-management](phases/phase-08-project-management/README.md) | Complete (`8dd55a8`) |
 | Phase 09 — Studio self-management | [phase-09-studio-management](phases/phase-09-studio-management/README.md) | Complete (`a034a74`) |
-| Phase 10 — Final integration | `phases/phase-10-final-integration/` | Pending |
+| Phase 10 — Final integration | [phase-10-final-integration](phases/phase-10-final-integration/README.md) | Complete (see [STATUS.md](STATUS.md)) |
 
 ## Revalidation Rules
 

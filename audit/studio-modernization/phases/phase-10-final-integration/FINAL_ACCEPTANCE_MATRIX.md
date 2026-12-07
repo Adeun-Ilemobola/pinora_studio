@@ -1,0 +1,35 @@
+# Pinora Studio — Final Acceptance Matrix (Phase 10)
+
+Classifications follow strict honesty rules:
+- **Passed** — Verified directly through the real application/runtime workflow.
+- **Passed with fixture** — Verified through isolated, simulated, or mocked IPC/process fixtures.
+- **Failed** — Confirmed unresolved defect.
+- **Blocked** — External prerequisite unavailable on the host environment.
+- **Not tested** — Verification not executed (explicitly stated with rationale).
+- **Not applicable** — Intentionally excluded from scope with justification.
+
+| Capability Area | Classification | Supporting Evidence & Scope |
+| --- | --- | --- |
+| **Application startup & graceful shutdown (Windows x64)** | **Passed** | `test/verify-native-lifecycle.ps1` on both debug (`124 ms` startup, `34 ms` graceful `WM_CLOSE`, exit `0`) and final release `745d823` (`155 ms` startup, `78 ms` graceful `WM_CLOSE`, exit `0`, `0` locks, `0` remaining children, `0 ms` idle 3s CPU). |
+| **Interactive native GUI session (human clicks in WebView2)** | **Not tested** | Automated Playwright tests exercise the built React frontend via mocked IPC; live WebView2 human mouse/dialog interaction is deferred to the maintainer's manual checklist ([MAINTAINER_CHECKLIST.md](MAINTAINER_CHECKLIST.md)). |
+| **Repository Intelligence (local Git & GitHub REST)** | **Passed** | Live read-only test `live_readonly_ecosystem_verification` (`332 ms` local, `1967 ms` remote, `417 ms` cached across all 3 core repos) + 3 deterministic Rust tests + 3 frontend unit tests + Playwright UI checks. |
+| **Template Workspace (dynamic discovery & diagnostics)** | **Passed** | Live read-only test `live_readonly_template_workspace_verification` against `Pinora_Templat@e73ae5a` (`332 ms`, 6 components, 2 UI variants, 39 commands, 3 diagnostics incl. `MOD-0007`) + 3 deterministic Rust tests (incl. Windows junction escape block) + Playwright UI checks. |
+| **CLI Management (executable probe, source, registries, providers)** | **Passed** | Live read-only test `live_readonly_cli_management_verification` (`812 ms`, detects legacy host `pinora.exe` vs `pinora_cli@9d1f5ed` v`0.2.0-dev.1`, 19 clap cmds, 5 providers, 4 legacy entries) + 3 deterministic Rust tests w/ real `.exe` fixture + Playwright UI checks. |
+| **Project Management (dual registries, v1/v2, components, Git)** | **Passed** | Live read-only `live_readonly_registered_projects_verification` (`3 ms` discovery, `95 ms` detail / `1 ms` cached) + isolated real-CLI E2E (`live_readonly_real_cli_isolated_end_to_end_workflow`) + 3 deterministic Rust tests + Playwright UI checks. |
+| **Project creation (with compatible prebuilt CLI `0.2.0-dev.1`)** | **Passed** *(isolated)* | `live_readonly_real_cli_isolated_end_to_end_workflow` ran real `pinora.exe` (`0.2.0-dev.1`) `create` via Studio's worker into isolated `PINORA_HOME` (`708 ms`, exit `0`, `265` logs, schema v2 + dual registries + restart rediscovery). |
+| **Project creation (using default host `PATH` `pinora.exe`)** | **Blocked** *(external)* | Host `C:\Users\Owner\.cargo\bin\pinora.exe` is an outdated pre-contract binary (`MOD-0007`); Studio honestly detects incompatibility and gates incompatible commands. |
+| **Studio Self-Management (build info, health, storage, redacted export)** | **Passed** | 2 Rust integration tests (`studio_self_management.rs`), cross-feature cache test (`final_integration.rs`), 3 frontend unit tests (`studio.test.ts`), and Playwright UI checks (`0` eager startup calls, `<HOME>` default redaction, Markdown/JSON export). |
+| **Persistence (`studio.json` atomic save, `.bak`, `FileStamp`, fail-closed)** | **Passed** | Rust unit & `stabilization_workflows.rs` (rapid same-length invalidation `MOD-0016`, corruption preservation, restart recovery, metadata stability). |
+| **Legacy Storage Migration (`com.adeun.pinora_studio` -> `com.adeun.pinora-studio`)** | **Passed with fixture** | 14 isolated scenarios (`studio_self_management.rs`) + concurrent two-thread startup race (`final_integration.rs`). Real user `%APPDATA%` intentionally untouched. |
+| **External application launching (VS Code / File Explorer / URLs)** | **Passed with fixture** | Unit & integration tests (`tools.rs`, `stabilization_workflows.rs`, `template_workspace.rs`, `project_management.rs`) verify `\\?\` normalization (`MOD-0010`), junction blocking, core GitHub allowlist, and project-remote trust boundary. Live `Code.exe` launch verified in Phase 04. |
+| **Process supervision & cancellation (Win32 Job Object)** | **Passed with fixture** | 3 isolated worker tests (`process_runner.rs`) verify stdout/stderr draining, 400-line ring, exit-beats-finished, active-run exclusion, and descendant tree kill; real CLI worker run verified in `final_integration.rs`. |
+| **Offline behavior & degraded remote handling** | **Passed with fixture** | Mock HTTP server tests (`repository_intelligence.rs`) verify offline fallback, HTTP 403/429 rate-limit handling, stale cache retention, and `0` GitHub calls during offline Template/CLI/Studio inspections. |
+| **Error handling (`StudioError` & `RouteErrorBoundary`)** | **Passed with fixture** | Structured `StudioError` serialization/parsing (`tests.rs`, `domain.test.ts`) + Playwright error/recovery flows (`113` assertions, `0` uncaught errors). |
+| **UI accessibility, keyboard shortcuts & reduced motion** | **Passed with fixture** | Playwright suite verifies `Ctrl+1..7`, `Ctrl+,`, `Ctrl+K`, `Escape`, dialog focus, `role="tablist"`, `aria-selected`, and `prefers-reduced-motion: reduce`. |
+| **Responsive layouts (`1440×900`, `1280×800`, `800×600`, dark & light)** | **Passed with fixture** | `113` Playwright assertions including `assertFitsViewport()` (0 horizontal overflow) and visual inspection of `45` screenshots saved in gitignored `test/build/phase-10-evidence/`. |
+| **Version & identifier synchronization (`0.1.0` / `com.adeun.pinora-studio`)** | **Passed** | `bun run check:versions` verifies exact alignment across `package.json`, `tauri.conf.json`, `Cargo.toml`, and `Cargo.lock`. |
+| **Windows release packaging (exe, WiX MSI, NSIS Setup)** | **Passed** | `bun run tauri build` (`exit 0`) from commit `745d823` produced verified `.exe`, `.msi`, and `-setup.exe` with recorded SHA-256 checksums (`MOD-0017` resolved). |
+| **Windows installer install/uninstall lifecycle** | **Not tested** | Policy forbids installing/uninstalling generated packages on the maintainer's workstation; no isolated Windows VM was available. Included in [MAINTAINER_CHECKLIST.md](MAINTAINER_CHECKLIST.md). |
+| **macOS & Linux native builds** | **Not tested** | Windows host environment only; cross-platform code paths remain intact and guarded by `RuntimeCapabilities`. |
+| **Hardware flashing / live serial telemetry / auto-updater** | **Not applicable** | Explicitly excluded from Studio `0.1.0` scope by architecture decisions (`D-0007`, `M-0022`). |
+| **Reference repository & user data protection** | **Passed** | Verified `Pinora_Templat`, `pinora_cli`, `origin/main` (`94631d5`), `.claude/launch.json`, real `%APPDATA%`, and real `esp_rust_projects.json` remain untouched by Studio. |

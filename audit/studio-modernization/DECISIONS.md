@@ -1,6 +1,6 @@
 # Pinora Studio Modernization — Architecture Decisions
 
-Last updated: 2026-12-06 (Phase 09 Complete)  
+Last updated: 2026-12-06 (Phase 10 Final Integration Complete)  
 Active branch: `feature/studio-modernization` (baseline `94631d5991f55f411e51d29b274c9e94d03ae3f0` preserved)
 
 ## Retained Decisions from Historical Audit (`audit/documentation/DECISIONS.md`)
@@ -154,3 +154,15 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
   2. Supersede `M-0017`'s temporary deferral: rename `tauri.conf.json` identifier to `com.adeun.pinora-studio` paired with an atomic, non-destructive startup legacy migration (`services/studio/migration.rs`) using an FNV-1a+length `.migrated-from-legacy` receipt so legacy data is preserved untouched while genuine independent stores flag `conflict` for manual review. Verify via full Windows WiX MSI + NSIS packaging (`bun run tauri build`) without installing on the host.
   3. Reuse warm subsystem caches (`TemplateManager::cached_snapshot()`, `CliManager::cached_snapshot()`, `RepositoryManager`) with zero eager startup probes, reporting uninspected subsystems honestly as `not_inspected`, and provide Markdown/JSON diagnostic exports that scrub tokens/credentials/env vars/user notes and default to `<HOME>` path redaction.
   4. Introduce route-level code splitting via `React.lazy()` + `<Suspense>` + `RouteErrorBoundary` in `AppShell.tsx` (keeping `PortfolioPage` eager and lazy-loading 9 secondary views/dialogs with zero new dependencies), reducing initial JS from `567.55 kB` (`529.21 kB` Phase 08) to `378.85 kB` (`115.94 kB` gzip) with zero Vite chunk warnings.
+
+### M-0023 — Retain Strict TypeScript Without Adding Standalone Frontend Linter/Formatter
+- **Date:** 2026-12-06 (Phase 10)
+- **Context:** Evaluated adding ESLint or Biome during Phase 10 final integration (`MOD-0009` optional deferred note).
+- **Decision:** Do not introduce ESLint or Biome at final integration. Strict TypeScript (`tsc --noEmit` with `strict`, `noUnusedLocals`, `noUnusedParameters`), Vite production builds, `bun test`, and the 113-assertion Playwright smoke suite already enforce type/import hygiene cleanly without adding new devDependencies or repo-wide formatting churn.
+
+### M-0024 — Targeted Patch-Only Security Hardening & Exact-HWND Native Lifecycle Verification
+- **Date:** 2026-12-06 (Phase 10)
+- **Context:** Phase 09 reported a non-interactive shutdown timeout (`EXIT_CODE=-1`) via PowerShell `CloseMainWindow()`, and live `bun audit` + `cargo audit` flagged runtime-reachable advisories (`zod`, `vite`, `webpki-roots`, `url`, `cookie`).
+- **Decision:**
+  1. Root-caused the Phase 09 shutdown timeout to .NET's `Process.MainWindowHandle` selecting Windows' `UAC_InputIndicatorOverlayWnd` instead of Pinora Studio's visible `Tauri Window` (`title="Pinora Studio"`). Added `test/verify-native-lifecycle.ps1` targeting the exact `Tauri Window` HWND and confirmed `0` application shutdown defects (`EXIT_CODE=0`, `34–78 ms` graceful shutdown, `0` locks, `0` children, `0 ms` idle 3s CPU).
+  2. Applied compatible lockfile-only security patches (`zod 4.6.6`, `vite 7.3.7`, `webpki-roots 1.0.12`, `url 2.5.9`, `cookie 0.18.3`) without introducing breaking major bumps or touching `package.json`/`Cargo.toml`, and documented remaining non-reachable upstream advisories transparently.
