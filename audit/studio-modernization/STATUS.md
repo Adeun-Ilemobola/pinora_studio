@@ -6,7 +6,7 @@
 - **Git branch:** `feature/studio-modernization` (tracking `origin/feature/studio-modernization`; `main` untouched)
 - **Starting base commit:** `94631d5991f55f411e51d29b274c9e94d03ae3f0` (`feat(projects): consolidate project workflows in dashboard`, 2026-09-18)
 - **Pre-modernization baseline commits:** `b37949f` (2026-11-05 historical audit records) & `ebcfdb5` (pre-modernization application working tree; `.claude/launch.json` preserved untracked)
-- **Last validated modernization commit:** Pending Phase 05 documentation checkpoint commit (code & tests complete at `80cac821b3aae44fd33c36495786bf486cec742b`; see [COMMIT_HISTORY.md](COMMIT_HISTORY.md))
+- **Last validated modernization commit:** `0cdcdcd3a53ebfceba367c129f8fd35d9474e557` (Phase 05 Repository Intelligence checkpoint; code & tests complete at `80cac82`; see [COMMIT_HISTORY.md](COMMIT_HISTORY.md))
 - **Studio version:** `0.1.0` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json` all aligned)
 - **Working-tree status:** Clean except excluded local `.claude/launch.json` (`MOD-0001` resolved)
 
@@ -19,7 +19,7 @@
 | 02 | Rust backend modernization | Complete | `469bda4` | [phase-02-backend-modernization/README.md](phases/phase-02-backend-modernization/README.md) |
 | 03 | Frontend modernization | Complete | `3618ad9` | [phase-03-frontend-modernization/README.md](phases/phase-03-frontend-modernization/README.md) |
 | 04 | Stabilization checkpoint | Complete | `b507d1d` | [phase-04-stabilization/README.md](phases/phase-04-stabilization/README.md) |
-| 05 | Repository intelligence | Complete | `80cac82` *(docs pending)* | [phase-05-repository-intelligence/README.md](phases/phase-05-repository-intelligence/README.md) |
+| 05 | Repository intelligence | Complete | `0cdcdcd` | [phase-05-repository-intelligence/README.md](phases/phase-05-repository-intelligence/README.md) |
 | 06 | Template workspace | Pending | — | — |
 | 07 | CLI management | Pending | — | — |
 | 08 | Project management | Pending | — | — |

@@ -25,7 +25,7 @@ Centralized documentation cache, architectural ledger, phase reports, and Git ch
 | Phase 02 — Rust backend modernization | [phase-02-backend-modernization](phases/phase-02-backend-modernization/README.md) | Complete (`469bda4`) |
 | Phase 03 — Frontend modernization | [phase-03-frontend-modernization](phases/phase-03-frontend-modernization/README.md) | Complete (`3618ad9`) |
 | Phase 04 — Stabilization checkpoint | [phase-04-stabilization](phases/phase-04-stabilization/README.md) | Complete (`b507d1d`) |
-| Phase 05 — Repository intelligence | [phase-05-repository-intelligence](phases/phase-05-repository-intelligence/README.md) | Complete (`80cac82`) |
+| Phase 05 — Repository intelligence | [phase-05-repository-intelligence](phases/phase-05-repository-intelligence/README.md) | Complete (`0cdcdcd`) |
 | Phase 06 — Template workspace | `phases/phase-06-template-workspace/` | Pending |
 | Phase 07 — CLI management | `phases/phase-07-cli-management/` | Pending |
 | Phase 08 — Project management | `phases/phase-08-project-management/` | Pending |
