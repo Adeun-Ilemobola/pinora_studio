@@ -11,7 +11,7 @@ import {
   nameError,
   parseBridgeError,
   progressValue
-} from "../src/lib/workspace";
+} from "../src/services/schemas";
 
 describe("CLI validation parity", () => {
   test("valid three-character names and ASCII boundaries", () => {
