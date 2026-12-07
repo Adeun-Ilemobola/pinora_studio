@@ -10,7 +10,7 @@ use pinora_studio_lib::{
     services::{
         discovery,
         jobs::{Jobs, WorkerRequest},
-        workspace,
+        tools, workspace,
     },
     store::Store,
 };
@@ -430,6 +430,31 @@ fn external_location_resolution_handles_spaces_unicode_verbatim_and_rejects_miss
 
     let normalized_verbatim = normalize_external_path(Path::new(r"\\?\C:\Dev\studio café 日本語"));
     assert_eq!(normalized_verbatim, Path::new(r"C:\Dev\studio café 日本語"));
+
+    // Missing paths must fail cleanly with InvalidPath before spawning external apps.
+    let missing = env.root.join("does_not_exist_dir");
+    let err_explorer = tools::open_location(&missing, false).unwrap_err();
+    assert_eq!(err_explorer.code, ErrorCode::InvalidPath);
+    let err_vscode = tools::open_location(&missing, true).unwrap_err();
+    assert_eq!(err_vscode.code, ErrorCode::InvalidPath);
+}
+
+#[test]
+fn host_toolchain_diagnostics_reports_structured_status_without_crashing() {
+    let diag = tools::diagnose(&Settings::default());
+    assert!(!diag.tools.is_empty());
+    assert!(diag.tools.iter().any(|t| t.name == "cargo"));
+    assert!(diag.tools.iter().any(|t| t.name == "git"));
+    // If an incompatible legacy CLI is discovered, it must never be reported as compatible
+    // and must provide a non-empty version/status label for the Settings UI.
+    if diag.outdated_cli {
+        assert!(!diag.compatible);
+        assert!(!diag.version.trim().is_empty());
+    }
+    eprintln!(
+        "HOST_DIAGNOSTICS={}",
+        serde_json::to_string_pretty(&diag).unwrap()
+    );
 }
 
 #[cfg(windows)]

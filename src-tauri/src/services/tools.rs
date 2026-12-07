@@ -236,10 +236,15 @@ pub fn evaluate_cli_contract(
                         .into(),
                 )
             } else {
+                let reported_version = if version.trim().is_empty() {
+                    "Legacy (no --version output)".into()
+                } else {
+                    version
+                };
                 (
                     false,
                     true,
-                    version,
+                    reported_version,
                     format!(
                         "Discovered CLI is incompatible (missing required help tokens: {}). Select a compatible Pinora CLI build in Settings.",
                         missing.join(", ")
