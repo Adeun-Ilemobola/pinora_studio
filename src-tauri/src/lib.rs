@@ -8,7 +8,7 @@ pub mod store;
 pub mod template_models;
 
 use config::RuntimeCapabilities;
-use services::{jobs::Jobs, repositories::RepositoryManager};
+use services::{jobs::Jobs, repositories::RepositoryManager, template::TemplateManager};
 use std::{path::PathBuf, sync::Arc};
 use store::Store;
 use tauri::Manager;
@@ -17,6 +17,7 @@ pub struct Backend {
     pub store: Arc<Store>,
     pub jobs: Arc<Jobs>,
     pub repositories: Arc<RepositoryManager>,
+    pub template: Arc<TemplateManager>,
     pub capabilities: RuntimeCapabilities,
 }
 
@@ -38,6 +39,7 @@ pub fn run() {
                 store: Arc::new(Store::new(home.join("studio.json"))),
                 jobs: Arc::new(Jobs::default()),
                 repositories: Arc::new(RepositoryManager::default()),
+                template: Arc::new(TemplateManager::default()),
                 capabilities: RuntimeCapabilities::current(),
             });
             Ok(())
@@ -66,6 +68,8 @@ pub fn run() {
             commands::repositories::load_repository_collaboration,
             commands::repositories::open_repository_location,
             commands::repositories::open_repository_url,
+            commands::template::inspect_template_workspace,
+            commands::template::open_template_path,
         ])
         .build(tauri::generate_context!())
         .expect("Could not initialize Pinora Studio")

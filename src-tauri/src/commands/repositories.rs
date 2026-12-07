@@ -50,11 +50,16 @@ pub async fn save_repository_path(
 ) -> StudioResult<RepositorySnapshot> {
     let store = state.store.clone();
     let repos = state.repositories.clone();
+    let is_template = repo_id == crate::services::template::TEMPLATE_REPO_ID;
     let snapshot = tauri::async_runtime::spawn_blocking(move || {
         repos.save_repository_path(&store, &repo_id, local_path)
     })
     .await
     .map_err(|e| StudioError::internal("Save repository path task failed").with_detail(e))??;
+
+    if is_template {
+        state.template.invalidate();
+    }
 
     let _ = app.emit(
         EVENT_WORKSPACE_CHANGED,
