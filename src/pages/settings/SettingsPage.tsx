@@ -1,10 +1,12 @@
 import {
+  AlertTriangle,
   Check,
   FolderOpen,
   LoaderCircle,
   Monitor,
   Moon,
   RefreshCw,
+  RotateCcw,
   Save,
   Sun,
 } from "lucide-react";
@@ -13,7 +15,19 @@ import { CopyPath, ErrorBox, PageHeader } from "@/components/common";
 import { bridge } from "@/services/bridge";
 import type { Diagnostics, Settings as SettingsModel } from "@/services/schemas";
 import { STUDIO_VERSION } from "@/services/version";
-import { useRunnerStatus, useWorkspaceState } from "@/state";
+import {
+  areSettingsEqual,
+  reconcileSettingsDraft,
+  useRunnerStatus,
+  useWorkspaceState,
+} from "@/state";
+
+const DEFAULT_SETTINGS: SettingsModel = {
+  cli_path: "",
+  template_path: "",
+  theme: "dark",
+  view: "grid",
+};
 
 const THEME_OPTIONS: readonly {
   id: SettingsModel["theme"];
@@ -25,22 +39,51 @@ const THEME_OPTIONS: readonly {
   { id: "system", icon: Monitor, label: "System" },
 ];
 
+const CLI_SOURCE_LABELS: Record<string, string> = {
+  configured: "Configured in Studio preferences",
+  path: "Discovered on system PATH",
+  reference_build: "Local workspace build",
+  not_found: "Not found",
+};
+
+interface LocalDraftState {
+  draft: SettingsModel;
+  baseline: SettingsModel | null;
+  dirty: boolean;
+  conflict: boolean;
+}
+
 export function SettingsPage() {
   const { workspace, saveSettings } = useWorkspaceState();
   const { busy } = useRunnerStatus();
 
-  const [draft, setDraft] = useState<SettingsModel>(
-    workspace?.store.settings ?? {
-      cli_path: "",
-      template_path: "",
-      theme: "dark",
-      view: "grid",
-    }
-  );
+  const persisted = workspace?.store.settings;
+
+  const [draftState, setDraftState] = useState<LocalDraftState>(() => ({
+    draft: persisted ? { ...persisted } : { ...DEFAULT_SETTINGS },
+    baseline: persisted ? { ...persisted } : null,
+    dirty: false,
+    conflict: false,
+  }));
   const [diagnostics, setDiagnostics] = useState<Diagnostics>();
   const [checking, setChecking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!persisted) {
+      return;
+    }
+    setDraftState(current =>
+      reconcileSettingsDraft({
+        draft: current.draft,
+        baseline: current.baseline,
+        persisted,
+        dirty: current.dirty,
+      })
+    );
+  }, [persisted]);
 
   const runDiagnostics = async () => {
     setChecking(true);
@@ -57,16 +100,59 @@ export function SettingsPage() {
     void runDiagnostics();
   }, []);
 
+  const updateDraft = (patch: Partial<SettingsModel>) => {
+    setDraftState(current => {
+      const nextDraft: SettingsModel = { ...current.draft, ...patch };
+      const dirty = current.baseline
+        ? !areSettingsEqual(nextDraft, current.baseline)
+        : true;
+      return {
+        ...current,
+        draft: nextDraft,
+        dirty,
+      };
+    });
+    setSaved(false);
+  };
+
+  const resetDraft = () => {
+    const target = persisted ?? draftState.baseline ?? DEFAULT_SETTINGS;
+    setDraftState({
+      draft: { ...target },
+      baseline: persisted ? { ...persisted } : draftState.baseline,
+      dirty: false,
+      conflict: false,
+    });
+    setError("");
+    setSaved(false);
+  };
+
+  const dismissConflict = () => {
+    setDraftState(current => ({
+      ...current,
+      conflict: false,
+    }));
+  };
+
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
     setSaved(false);
+    setSaving(true);
     try {
-      await saveSettings(draft);
+      await saveSettings(draftState.draft);
+      setDraftState(current => ({
+        draft: { ...current.draft },
+        baseline: { ...current.draft },
+        dirty: false,
+        conflict: false,
+      }));
       setSaved(true);
       await runDiagnostics();
     } catch (err) {
       setError(String(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -76,16 +162,17 @@ export function SettingsPage() {
         ? bridge.executable()
         : bridge.directory());
       if (selected) {
-        setDraft(current => ({
-          ...current,
-          [field]: selected,
-        }));
-        setSaved(false);
+        updateDraft({ [field]: selected });
       }
     } catch (err) {
       setError(String(err));
     }
   };
+
+  const { draft, dirty, conflict } = draftState;
+  const cliSourceLabel = diagnostics?.cli_source
+    ? (CLI_SOURCE_LABELS[diagnostics.cli_source] ?? diagnostics.cli_source)
+    : null;
 
   return (
     <div className="settings-page">
@@ -106,19 +193,44 @@ export function SettingsPage() {
           <span className="eyebrow">WORKSPACE PREFERENCES</span>
           <h2>Your setup</h2>
 
+          {conflict && (
+            <div className="settings-conflict" role="alert">
+              <AlertTriangle size={16} />
+              <div>
+                <strong>Saved settings changed outside this form</strong>
+                <p>
+                  Your unsaved edits were preserved. Reload the saved settings
+                  or keep your edits and save to overwrite.
+                </p>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={resetDraft}
+                  >
+                    Reload saved
+                  </button>
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={dismissConflict}
+                  >
+                    Keep my edits
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           <label>
             Pinora CLI executable
             <div className="input-action">
               <input
                 value={draft.cli_path}
                 placeholder="Auto-discover pinora"
-                onChange={event => {
-                  setDraft(current => ({
-                    ...current,
-                    cli_path: event.target.value,
-                  }));
-                  setSaved(false);
-                }}
+                onChange={event =>
+                  updateDraft({ cli_path: event.target.value })
+                }
               />
               <button
                 type="button"
@@ -130,8 +242,8 @@ export function SettingsPage() {
               </button>
             </div>
             <small>
-              An absolute native executable path. Leave blank for PATH discovery,
-              then the local reference build if present.
+              An absolute native executable path. Leave blank for PATH
+              discovery, then the local reference build if present.
             </small>
           </label>
 
@@ -141,13 +253,9 @@ export function SettingsPage() {
               <input
                 value={draft.template_path}
                 placeholder="Optional directory for local creation"
-                onChange={event => {
-                  setDraft(current => ({
-                    ...current,
-                    template_path: event.target.value,
-                  }));
-                  setSaved(false);
-                }}
+                onChange={event =>
+                  updateDraft({ template_path: event.target.value })
+                }
               />
               <button
                 type="button"
@@ -172,13 +280,7 @@ export function SettingsPage() {
                   key={id}
                   aria-pressed={draft.theme === id}
                   className={draft.theme === id ? "selected" : ""}
-                  onClick={() => {
-                    setDraft(current => ({
-                      ...current,
-                      theme: id,
-                    }));
-                    setSaved(false);
-                  }}
+                  onClick={() => updateDraft({ theme: id })}
                 >
                   <Icon size={20} />
                   <span>{label}</span>
@@ -187,18 +289,37 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="between">
+          <div className="between settings-actions">
             <p className="tiny muted">
-              {saved ? "Preferences saved." : "Save to apply your preferences."}
+              {saving
+                ? "Saving preferences…"
+                : dirty
+                  ? "Unsaved preference changes."
+                  : saved
+                    ? "Preferences saved."
+                    : "Preferences are up to date."}
             </p>
-            <button
-              type="submit"
-              className="btn primary"
-              disabled={busy}
-            >
-              <Save size={15} />
-              Save preferences
-            </button>
+            <div className="actions">
+              {dirty && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={saving}
+                  onClick={resetDraft}
+                >
+                  <RotateCcw size={14} />
+                  Reset
+                </button>
+              )}
+              <button
+                type="submit"
+                className="btn primary"
+                disabled={!dirty || saving || busy}
+              >
+                <Save size={15} />
+                Save preferences
+              </button>
+            </div>
           </div>
         </form>
 
@@ -241,7 +362,16 @@ export function SettingsPage() {
                     </strong>
                   </span>
                   <code>{diagnostics.version}</code>
+                  {cliSourceLabel && (
+                    <span className="tiny muted">Source: {cliSourceLabel}</span>
+                  )}
                   <p>{diagnostics.detail}</p>
+                  {diagnostics.outdated_cli && (
+                    <p className="tiny">
+                      Detected an older Pinora CLI build without current
+                      structured-progress support.
+                    </p>
+                  )}
                 </div>
 
                 {diagnostics.cli_path && (
