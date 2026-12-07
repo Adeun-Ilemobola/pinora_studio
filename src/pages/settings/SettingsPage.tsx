@@ -54,7 +54,7 @@ interface LocalDraftState {
 }
 
 export function SettingsPage() {
-  const { workspace, saveSettings } = useWorkspaceState();
+  const { workspace, capabilities, saveSettings } = useWorkspaceState();
   const { busy } = useRunnerStatus();
 
   const persisted = workspace?.store.settings;
@@ -159,7 +159,7 @@ export function SettingsPage() {
   const browsePath = async (field: "cli_path" | "template_path") => {
     try {
       const selected = await (field === "cli_path"
-        ? bridge.executable()
+        ? bridge.executable(capabilities.platform)
         : bridge.directory());
       if (selected) {
         updateDraft({ [field]: selected });
@@ -227,7 +227,11 @@ export function SettingsPage() {
             <div className="input-action">
               <input
                 value={draft.cli_path}
-                placeholder="Auto-discover pinora"
+                placeholder={
+                  capabilities.platform === "windows"
+                    ? "Auto-discover pinora.exe"
+                    : "Auto-discover pinora"
+                }
                 onChange={event =>
                   updateDraft({ cli_path: event.target.value })
                 }

@@ -17,7 +17,7 @@ export interface ActivityPageProps {
 }
 
 export function ActivityPage({ selected, onSelect }: ActivityPageProps) {
-  const { setNotice } = useWorkspaceState();
+  const { capabilities, setNotice } = useWorkspaceState();
   const { runs, busy, stop, refreshRuns } = useOperations();
 
   const [error, setError] = useState("");
@@ -122,7 +122,7 @@ export function ActivityPage({ selected, onSelect }: ActivityPageProps) {
               </div>
 
               <div className="actions">
-                {isActive(operation) && navigator.userAgent.includes("Windows") && (
+                {isActive(operation) && capabilities.supports_tree_stop && (
                   <button
                     type="button"
                     className="btn danger"
@@ -134,6 +134,11 @@ export function ActivityPage({ selected, onSelect }: ActivityPageProps) {
                       ? "Stopping…"
                       : "Stop process tree"}
                   </button>
+                )}
+                {isActive(operation) && !capabilities.supports_tree_stop && (
+                  <span className="tiny muted">
+                    Process tree stop unavailable on this platform
+                  </span>
                 )}
                 <button
                   type="button"
