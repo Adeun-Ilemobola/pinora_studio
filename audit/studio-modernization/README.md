@@ -28,7 +28,7 @@ Centralized documentation cache, architectural ledger, phase reports, and Git ch
 | Phase 05 — Repository intelligence | [phase-05-repository-intelligence](phases/phase-05-repository-intelligence/README.md) | Complete (`0cdcdcd`) |
 | Phase 06 — Template workspace | [phase-06-template-workspace](phases/phase-06-template-workspace/README.md) | Complete (`d0c679e`) |
 | Phase 07 — CLI management | [phase-07-cli-management](phases/phase-07-cli-management/README.md) | Complete (`cae23ba`) |
-| Phase 08 — Project management | [phase-08-project-management](phases/phase-08-project-management/README.md) | Complete (pending register hash) |
+| Phase 08 — Project management | [phase-08-project-management](phases/phase-08-project-management/README.md) | Complete (`8dd55a8`) |
 | Phase 09 — Studio self-management | `phases/phase-09-studio-management/` | Pending |
 | Phase 10 — Final integration | `phases/phase-10-final-integration/` | Pending |
 

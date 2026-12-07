@@ -6,7 +6,7 @@
 - **Git branch:** `feature/studio-modernization` (tracking `origin/feature/studio-modernization`; `main` untouched)
 - **Starting base commit:** `94631d5991f55f411e51d29b274c9e94d03ae3f0` (`feat(projects): consolidate project workflows in dashboard`, 2026-09-18)
 - **Pre-modernization baseline commits:** `b37949f` (2026-11-05 historical audit records) & `ebcfdb5` (pre-modernization application working tree; `.claude/launch.json` preserved untracked)
-- **Last validated modernization commit:** Pending Phase 08 checkpoint commit (code & tests complete at `7f550f2`; see [COMMIT_HISTORY.md](COMMIT_HISTORY.md))
+- **Last validated modernization commit:** `8dd55a8bc885dc49d72e9cddf205cd320e9cc7c7` (Phase 08 Project Management checkpoint; code & tests complete at `7f550f2`; see [COMMIT_HISTORY.md](COMMIT_HISTORY.md))
 - **Studio version:** `0.1.0` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json` all aligned)
 - **Working-tree status:** Clean except excluded local `.claude/launch.json` (`MOD-0001` resolved)
 
@@ -22,7 +22,7 @@
 | 05 | Repository intelligence | Complete | `0cdcdcd` | [phase-05-repository-intelligence/README.md](phases/phase-05-repository-intelligence/README.md) |
 | 06 | Template workspace | Complete | `d0c679e` | [phase-06-template-workspace/README.md](phases/phase-06-template-workspace/README.md) |
 | 07 | CLI management | Complete | `cae23ba` | [phase-07-cli-management/README.md](phases/phase-07-cli-management/README.md) |
-| 08 | Project management | Complete | *(pending register commit)* | [phase-08-project-management/README.md](phases/phase-08-project-management/README.md) |
+| 08 | Project management | Complete | `8dd55a8` | [phase-08-project-management/README.md](phases/phase-08-project-management/README.md) |
 | 09 | Studio self-management | Pending | — | — |
 | 10 | Final integration | Pending | — | — |
 
