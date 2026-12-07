@@ -7,10 +7,25 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     sync::Mutex,
-    time::UNIX_EPOCH,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
-/// Lightweight filesystem stamp used to validate whether `studio.json` changed on disk.
+const RECENT_WRITE_WINDOW_SECS: u64 = 2;
+const MAX_RECENT_HASH_BYTES: u64 = 1024 * 1024;
+
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &byte in bytes {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
+}
+
+/// Lightweight filesystem stamp used to validate whether `studio.json` or the
+/// CLI registry changed on disk. During the recent-write window (<= 2s), a fast
+/// content checksum guards against coarse filesystem timestamp ticks on
+/// same-length external overwrites (e.g. `"grid"` -> `"list"`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileStamp {
     Missing,
@@ -18,6 +33,7 @@ pub enum FileStamp {
         modified_secs: u64,
         modified_nanos: u32,
         len: u64,
+        recent_hash: Option<u64>,
     },
 }
 
@@ -25,15 +41,27 @@ impl FileStamp {
     pub fn for_path(path: &Path) -> StudioResult<Self> {
         match fs::metadata(path) {
             Ok(meta) => {
-                let modified = meta
-                    .modified()
-                    .ok()
+                let modified_time = meta.modified().ok();
+                let modified = modified_time
                     .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                     .unwrap_or_default();
+                let is_recent = match modified_time {
+                    Some(m) => match SystemTime::now().duration_since(m) {
+                        Ok(age) => age.as_secs() <= RECENT_WRITE_WINDOW_SECS,
+                        Err(_) => true,
+                    },
+                    None => true,
+                };
+                let recent_hash = if is_recent && meta.len() <= MAX_RECENT_HASH_BYTES {
+                    fs::read(path).ok().map(|bytes| fnv1a64(&bytes))
+                } else {
+                    None
+                };
                 Ok(Self::Present {
                     modified_secs: modified.as_secs(),
                     modified_nanos: modified.subsec_nanos(),
                     len: meta.len(),
+                    recent_hash,
                 })
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::Missing),
@@ -50,6 +78,13 @@ impl FileStamp {
                 modified_secs,
                 modified_nanos,
                 len,
+                recent_hash: Some(hash),
+            } => format!("{modified_secs}.{modified_nanos}:{len}:{hash:016x}"),
+            Self::Present {
+                modified_secs,
+                modified_nanos,
+                len,
+                recent_hash: None,
             } => format!("{modified_secs}.{modified_nanos}:{len}"),
         }
     }

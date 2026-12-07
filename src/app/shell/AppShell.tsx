@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveBreadcrumb, type StudioRoute } from "@/app/navigation/routes";
 import { useShortcuts } from "@/app/navigation/useShortcuts";
 import { ErrorBox } from "@/components/common";
@@ -26,6 +26,11 @@ export function AppShell() {
   const [createOpen, setCreateOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [actionError, setActionError] = useState("");
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [route, selectedProjectKey, selectedGroup]);
 
   const projects = workspace?.projects ?? [];
   const metadata = workspace?.store.metadata ?? {};
@@ -117,7 +122,7 @@ export function AppShell() {
           onOpenCommand={() => setCommandOpen(true)}
         />
 
-        <main id="main-content" className="main-content">
+        <main id="main-content" className="main-content" ref={mainRef}>
           {notice && (
             <div className="notice" role="status">
               <span>{notice}</span>
