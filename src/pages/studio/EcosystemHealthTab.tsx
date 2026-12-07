@@ -22,20 +22,35 @@ function targetActionFor(
         label: "Open Studio repo",
         run: () => onOpenRepository("pinora_studio"),
       };
+    case "github":
+      return {
+        label: "Open Repositories",
+        run: () => onNavigate("repositories"),
+      };
+    case "pinora_template":
     case "template_workspace":
       return {
         label: "Open Template workspace",
         run: () => onNavigate("template"),
       };
+    case "pinora_cli_bin":
+    case "pinora_cli_source":
     case "cli_subsystem":
       return {
         label: "Open CLI management",
         run: () => onNavigate("cli"),
       };
+    case "project_registries":
+    case "registered_projects":
     case "projects_workspace":
       return {
         label: "Open Projects",
         run: () => onNavigate("portfolio"),
+      };
+    case "vs_code":
+      return {
+        label: "Open Settings",
+        run: () => onNavigate("settings"),
       };
     default:
       return null;

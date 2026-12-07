@@ -192,7 +192,7 @@ fn build_release_summary(
                 page.local_tags
             };
             let note = if let Some(stable) = &latest_stable {
-                format!("Latest published stable GitHub release: {stable}. Automatic updates are not enabled in Phase 09.")
+                format!("Latest published stable GitHub release: {stable}. Automatic updates are not enabled; review releases and update deliberately.")
             } else if let Some(pre) = &latest_pre {
                 format!("Latest published GitHub pre-release: {pre} (no stable release published yet).")
             } else if !tags.is_empty() {

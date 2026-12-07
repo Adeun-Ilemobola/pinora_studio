@@ -286,6 +286,13 @@ pub fn migrate_legacy_data_dir(legacy_dir: &Path, target_dir: &Path) -> StorageM
         }
     };
 
+    // Double-check after acquiring the exclusive lock so concurrent startup instances
+    // never overwrite a store created while waiting for the lock.
+    if target_store.exists() {
+        drop(_lock);
+        return migrate_legacy_data_dir(legacy_dir, target_dir);
+    }
+
     // Clean any interrupted partial temp artifact from a previous crashed migration.
     let _ = fs::remove_file(target_store.with_extension("migrate.tmp"));
 
