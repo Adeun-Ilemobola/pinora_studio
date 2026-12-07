@@ -69,12 +69,16 @@ input::placeholder,textarea::placeholder {
 }
 
 select {
+  -webkit-appearance: none;
   appearance: none;
   height: 40px;
   max-width: 100%;
   padding: 0 36px 0 16px;
   border-radius: 999px;
   font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background-color: var(--surface);
   background-image: var(--chevron);
   background-repeat: no-repeat;

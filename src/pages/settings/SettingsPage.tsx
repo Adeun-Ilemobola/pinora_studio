@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import {
   AlertTriangle,
   Check,
@@ -97,7 +98,9 @@ export function SettingsPage() {
   };
 
   useEffect(() => {
-    void runDiagnostics();
+    if (isTauri()) {
+      void runDiagnostics();
+    }
   }, []);
 
   const updateDraft = (patch: Partial<SettingsModel>) => {
