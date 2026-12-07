@@ -7,7 +7,7 @@
 - **Starting base commit:** `94631d5991f55f411e51d29b274c9e94d03ae3f0` (`feat(projects): consolidate project workflows in dashboard`, 2026-09-18)
 - **Pre-modernization baseline commits:** `b37949f` (2026-11-05 historical audit records) & `ebcfdb5` (pre-modernization application working tree; `.claude/launch.json` preserved untracked)
 - **Final validated application source commit (embedded in release artifacts):** `745d823d4711ed2114252b81529aa78c76551890`
-- **Final modernization checkpoint commit:** *(recording in [COMMIT_HISTORY.md](COMMIT_HISTORY.md))*
+- **Final modernization checkpoint commit:** `1165ff604e76f4aba53e1a07a340231fff68fcfa` (Phase 10 Final Integration package; final validated application source `745d823`; see [COMMIT_HISTORY.md](COMMIT_HISTORY.md))
 - **Studio version & identifier:** `0.1.0` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json` all aligned); bundle identifier `com.adeun.pinora-studio` (`MOD-0017` resolved & verified via final WiX MSI + NSIS packaging)
 - **Working-tree status:** Clean except excluded local `.claude/launch.json` (`MOD-0001` resolved)
 
@@ -25,7 +25,7 @@
 | 07 | CLI management | Complete | `cae23ba` | [phase-07-cli-management/README.md](phases/phase-07-cli-management/README.md) |
 | 08 | Project management | Complete | `8dd55a8` | [phase-08-project-management/README.md](phases/phase-08-project-management/README.md) |
 | 09 | Studio self-management | Complete | `a034a74` | [phase-09-studio-management/README.md](phases/phase-09-studio-management/README.md) |
-| 10 | Final integration | Complete | *(recording)* | [phase-10-final-integration/README.md](phases/phase-10-final-integration/README.md) |
+| 10 | Final integration | Complete | `1165ff6` | [phase-10-final-integration/README.md](phases/phase-10-final-integration/README.md) |
 
 ## Final Verification Snapshot (2026-12-06 — Phase 10 @ `745d823`)
 
