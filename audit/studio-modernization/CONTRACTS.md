@@ -91,7 +91,7 @@ Verified directly against `pinora_studio` (`feature/studio-modernization`), `pin
   - `metadata: Map<"<uuid>|<canonical_root_key>", { favorite, group, tags, notes, tasks }>` (max 1000 projects; notes ≤ 100,000 bytes; ≤ 30 tags; ≤ 500 tasks)
   - `history: Operation[]` (max 50 persisted summaries; raw `logs` stripped on persist)
 
-## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 06)
+## 3. Studio Frontend ↔ Backend IPC Contract (Post-Phase 07)
 
 ### 3.1 Structured Error Contract (`StudioError`)
 Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`, serialized across IPC as:
@@ -133,6 +133,8 @@ Every fallible Tauri command returns `StudioResult<T> = Result<T, StudioError>`,
 | `load_repository_collaboration` | `async` (`spawn_blocking`) | `repoId, page?, forceRemote?` | `StudioResult<CollaborationPage>` | `CollaborationPageSchema.parse` | Phase 05: lazy TTL-cached open GitHub issues and pull requests |
 | `inspect_template_workspace` | `async` (`spawn_blocking`) | `includeRemote?: bool, forceRefresh?: bool` | `StudioResult<TemplateWorkspaceSnapshot>` | `TemplateWorkspaceSnapshotSchema.parse` | Phase 06: fingerprint-cached read-only Template discovery (firmware, protocol, UI variants, manifests, commands, relationships, docs/tests, `MOD-0007` diagnostics); `includeRemote` defaults `false` (0 GitHub calls) |
 | `open_template_path` | `async` (`spawn_blocking`) | `relativePath: String, editor: bool` | `StudioResult<()>` | none | Phase 06: strictly contained VS Code / File Explorer opener inside Template root; rejects `..`, symlinks/junctions, and sensitive files (`.env*`, `*.key`, `*.pem`, `device-keys.json`, `wifi_config.rs`) |
+| `inspect_cli_workspace` | `async` (`spawn_blocking`) | `includeRemote?: bool, forceRefresh?: bool` | `StudioResult<CliManagementSnapshot>` | `CliManagementSnapshotSchema.parse` | Phase 07: bounded read-only CLI executable probe (`--version`/`help`, legacy + clap v4), local `pinora_cli` source contract inspection (subcommands, providers, version alignment), dual registry (`esp_rust_projects.json` + `projects.json`), redacted `config.json`, and `MOD-0007` compatibility diagnostics; `includeRemote` defaults `false` (0 GitHub calls) |
+| `open_cli_path` | `async` (`spawn_blocking`) | `scope: "source"\|"registry"\|"config"\|"executable", relativePath: String, editor: bool` | `StudioResult<()>` | none | Phase 07: strictly contained VS Code / File Explorer opener across verified CLI locations; rejects `..`, symlinks/junctions, and sensitive files |
 
 ### 3.3 Tauri Events
 

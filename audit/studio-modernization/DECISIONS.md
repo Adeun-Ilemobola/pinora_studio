@@ -1,6 +1,6 @@
 # Pinora Studio Modernization — Architecture Decisions
 
-Last updated: 2026-12-06 (Phase 06 Complete)  
+Last updated: 2026-12-06 (Phase 07 Complete)  
 Active branch: `feature/studio-modernization` (baseline `94631d5991f55f411e51d29b274c9e94d03ae3f0` preserved)
 
 ## Retained Decisions from Historical Audit (`audit/documentation/DECISIONS.md`)
@@ -128,3 +128,11 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
   2. Parse `pinora.toml`, `Cargo.toml`, `.cargo/config.toml`, and `rust-toolchain.toml` via the lightweight offline-cached `toml` crate (`0.8`), tolerating unknown/extra tables without rewriting configuration.
   3. Enforce strict bounded traversal (`is_symlink_or_reparse` including Windows junctions, canonical containment, secret file filtering, generated-dir exclusions) and fingerprint-validated in-memory caching with a generation guard.
   4. Distinguish `UI_GPUI`'s `pinora-studio` hardware companion crate explicitly from this standalone Pinora Studio workbench without renaming either application.
+
+### M-0020 — Read-Only CLI Management with Dual Legacy + Clap Contract & Dual Registry Inspection
+- **Date:** 2026-12-06 (Phase 07)
+- **Context:** `pinora_cli` evolved on `main` (`996b9ec`, `0.2.0-dev.1`) to `clap 4.6.1` (19 subcommands), composable template providers (`esp_idf_rust`, `rust`, `gpui`, `tauri`, `legacy_template`), versioned `config.json` / `projects.json`, and schema v2 `.pinora/project_config.json`, while the host `PATH` executable (`C:\Users\Owner\.cargo\bin\pinora.exe`) remains a pre-contract legacy build.
+- **Decision:**
+  1. Reuse Phase 05 `RepositoryManager` and Phase 06 `TemplateManager` (both strictly offline by default — `0` GitHub calls) plus `services/tools::discover_cli` and `services/template/manifests::safe_resolve_within` with **zero new Rust crates and zero new npm dependencies**.
+  2. Update `tools::evaluate_cli_contract` to accept both legacy hand-written help and `clap 4.6.1` top-level `help` formats while continuing to flag pre-contract legacy binaries honestly and never falling back to a hardcoded `pinora_cli/target/debug/pinora.exe` path (`D-0003`).
+  3. Inspect both legacy `esp_rust_projects.json` and versioned `projects.json` + `config.json` strictly read-only (`D-0004`), redacting any embedded URL credentials in `config.json`, and defer full schema v2 project workspace execution/adoption to Phase 08.

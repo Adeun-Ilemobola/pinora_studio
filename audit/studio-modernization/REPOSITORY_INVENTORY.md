@@ -1,15 +1,15 @@
 # Pinora Ecosystem — Repository Inventory
 
-Last verified: 2026-12-06 (Phase 06 read-only live verification)  
+Last verified: 2026-12-06 (Phase 07 read-only live verification)  
 Revalidate whenever any listed repository HEAD commit, branch, or working-tree state changes.
 
 ## 1. Summary Matrix
 
 | Repository | Role | Authorization | GitHub URL | Local Path Observed | Checked-Out Branch | Local HEAD Commit | Remote Default Branch & Tip | Working Tree State | Primary Version(s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `pinora_studio` | Centralized desktop workbench | **Writable (sole target)** | `https://github.com/Adeun-Ilemobola/pinora_studio` | `C:\Dev\Pinora\pinora_studio` | `feature/studio-modernization` | `5b47ba0a149ccf0b2253f84906d14ed76e07980a` (2026-12-06) | `main` (`94631d5`, untouched); `feature/studio-modernization` (`5b47ba0`) | Clean except excluded `.claude/launch.json` | `0.1.0` (`package.json`, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`) |
+| `pinora_studio` | Centralized desktop workbench | **Writable (sole target)** | `https://github.com/Adeun-Ilemobola/pinora_studio` | `C:\Dev\Pinora\pinora_studio` | `feature/studio-modernization` | `dec13b2603a20330f9ba96f95200f89ccc0865d4` (2026-12-06) | `main` (`94631d5`, untouched); `feature/studio-modernization` (`dec13b2`) | Clean except excluded `.claude/launch.json` | `0.1.0` (`package.json`, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`) |
 | `Pinora_Templat` | Firmware, protocol & desktop template | **Read-only reference** | `https://github.com/Adeun-Ilemobola/Pinora_Templat` | `C:\Dev\Pinora\Pinora_Templat` | `feature/ui-gpui-migration` | `f38253e89e8cd561573e46f39d23a5fdb5a7061c` (2026-12-04) | `main` (`b4911cee`, 2026-11-28); `feature/ui-gpui-migration` (`f38253e8`) | **Dirty** (7 unchanged entries preserved read-only) | `0.8.0-alpha` (`pinora.toml`, `Firmware_Templates`, `protocol`, `UI`, `UI_GPUI`) |
-| `pinora_cli` | Project scaffolding & workflow CLI | **Read-only reference** | `https://github.com/Adeun-Ilemobola/pinora_cli` | `C:\Dev\Pinora\pinora_cli` | `main` | `832336891b78f2f4a15efeeaaaf88c48bab4fa14` *(externally updated during Phase 05–06)* | `main` (`8323368` local; revalidate remote in Phase 07) | Clean (externally committed outside this operation) | `0.1.0` (`Cargo.toml`) |
+| `pinora_cli` | Project scaffolding & workflow CLI | **Read-only reference** | `https://github.com/Adeun-Ilemobola/pinora_cli` | `C:\Dev\Pinora\pinora_cli` | `main` | `996b9ec6a84302d56c6ad2e8f0387c04354ad840` *(externally updated during Phase 06–07)* | `main` (`996b9ec` local) | **Dirty** (active concurrent external CLI development; untouched by this operation) | `0.2.0-dev.1` (`Cargo.toml`) |
 
 > Note: Personal local paths observed on this development machine (`C:\Dev\Pinora\...`) are documented here for inventory purposes only and must **never** be hardcoded as universal defaults in Studio.
 
@@ -56,23 +56,22 @@ Revalidate whenever any listed repository HEAD commit, branch, or working-tree s
   - Sensors: `button`, `joystick`, `imu` (`mod`, `mpu`, `types`), `nec`, `rangefinder`, `remote_receiver`, `rfid` (`rfid_record`).
   - Composite: `lidar` (`lidar_scan`), plus uncommitted local `hc595.rs`.
 
-## 4. `pinora_cli` (Read-Only Reference)
+## 4. `pinora_cli` (Read-Only Reference — Revalidated Phase 07)
 
 - **Remote:** `origin` -> `git@github.com:Adeun-Ilemobola/pinora_cli.git`
 - **Tags:** None on `origin`.
-- **Branches:** `main` (`eb174560`, 2026-09-17).
-- **Local working-tree state:** Contains an uncommitted refactored CLI implementation (`Cargo.toml` v`0.1.0`, Rust edition 2024):
-  - `src/cli.rs` — Explicit argument parser (`create`, `build`, `check`, `dev`, `test`, `run [--port]`, `add`, `listcomponents`, `help`, `--version`).
-  - `src/project_config_database.rs` — Registry at `${PINORA_HOME:-$HOME}/esp_rust_projects.json` with lockfile (`esp_rust_projects.json.lock`) and atomic writes.
-  - `src/project_config.rs` — Local project discovery via ancestor walk for `.pinora/project_config.json`, project name validation, and Windows FNV-1a UUID-to-`C:/p/<5char>` target-dir reservation.
-  - `src/scaffold.rs` — Template validation (`REQUIRED` files list), file copying (`Firmware_Templates/` -> `Firmware/`), `pinora.toml` rewriting, and `.pinora/template.json` generation.
-  - `src/component_core.rs` — Static 10-entry `COMPONENTS` table matching Studio's current `discovery.rs::FAMILIES`.
-  - `src/commands/create.rs` & `src/commands/build.rs` — Remote `git clone --depth 1 --single-branch` from `https://github.com/Adeun-Ilemobola/Pinora_Templat.git` (default `--ref main`) or local `--template`, and `just` recipe / `cargo +esp-1.93 espflash` execution.
+- **Branches:** `main` (`996b9ec6a84302d56c6ad2e8f0387c04354ad840`, with ongoing concurrent external uncommitted edits observed at `0.2.0-dev.1`).
+- **Local source architecture (`Cargo.toml` v`0.2.0-dev.1`, Rust edition 2024, `clap = "=4.6.1"`):**
+  - `src/cli.rs` — `clap 4.6.1` command tree with 19 subcommands (`module`, `project`, `init`, `info`, `status`, `doctor`, `config`, `source`, `profile`, `create`, `build`, `check`, `dev`, `test`, `run`, `flash`, `monitor`, `add`, `listcomponents`) and global flags (`--json`, `--project`, `--quiet`, `--verbose`, `--no-color`, `--non-interactive`).
+  - `src/providers.rs` — 5 composable template providers (`esp_idf_rust` → `Firmware`, `rust` → `protocol`, `gpui` → `UI_GPUI`, `tauri` → `UI`, `legacy_template` → monolithic classic scaffold).
+  - `src/config.rs` — Versioned global CLI configuration at `${PINORA_HOME:-$HOME/.pinora}/config.json` (`schema_version = 1`; defaults to `default` profile → `classic_template` / `legacy_template`).
+  - `src/projects.rs` & `src/project_config_database.rs` — Dual project registries: versioned `${PINORA_HOME:-$HOME/.pinora}/projects.json` (`schema_version = 1`) + legacy `${PINORA_HOME:-$HOME}/esp_rust_projects.json`, and `.pinora/project_config.json` schema v2 (`components` map) + v1 backward compatibility.
+  - `src/output.rs` & `src/progress.rs` — Default NDJSON progress lines + `--json` bounded (8 MiB) `schema_version = 1` output envelope.
 - **Installed vs source binary mismatch on this host:**
-  - `C:\Users\Owner\.cargo\bin\pinora.exe` (on `PATH`) is an **older build**: it rejects `--version` (`Unknown command '--version'. Run 'esp help' to see them all.`) and lacks `check`, `test`, `dev`, `--template`, and `--ref`.
-  - `C:\Dev\Pinora\pinora_cli\target\debug\pinora.exe` (referenced in historical `HANDOFF.md` and hardcoded in Studio's `tools.rs:48`) **does not currently exist** on disk.
-- **Template/CLI compatibility gap (for Phase 07/08 tracking):**
-  - `pinora_cli/src/scaffold.rs` only recognizes and copies `UI/` (Tauri/React) and expects `UI/package.json`, `UI/bun.lock`, `UI/src-tauri/*`. It does **not** scaffold `UI_GPUI/`, nor does `pinora.toml` yet describe multiple UI variants.
+  - `C:\Users\Owner\.cargo\bin\pinora.exe` (on `PATH`) is STILL an **older pre-contract build**: it rejects `--version` (`Unknown command '--version'. Run 'esp help' to see them all.`) and lacks `check`, `test`, `dev`, `--template`, and `--ref`.
+  - `C:\Dev\Pinora\pinora_cli\target\debug\pinora.exe` (`pinora 0.2.0-dev.1`) exists from external CLI development; Studio strictly never falls back to it automatically (`D-0003`) unless the user explicitly configures it.
+- **Template/CLI compatibility status (Phase 07 / Phase 08 tracking):**
+  - `pinora_cli` source now implements a `gpui` provider for `UI_GPUI/`, but default `classic_template` / `legacy_template` (`src/scaffold.rs`) still expects `UI/` and rewrites `pinora.toml` `paths.ui = "UI"`, while the host `PATH` binary predates both contracts (`MOD-0007`). Studio's Phase 07 CLI Management surfaces these exact discrepancies live.
 
 ## 5. Other Sibling Directories Observed Under `C:\Dev\Pinora` (Not Part of Modernization Scope)
 
