@@ -1,0 +1,87 @@
+@import "@fontsource-variable/ibm-plex-sans";
+
+@import "@fontsource-variable/space-grotesk";
+
+@import "@fontsource-variable/geist-mono";
+
+/* ------------------------------------------------------------------
+   Theme tokens
+   Light: warm stone, off-white and pale sage.
+   Dark (default): near-black with layered charcoal and soft sage.
+   Strong colour is reserved for --ok, --warning and --error.
+   ------------------------------------------------------------------ */
+
+:root {
+  font-family: 'IBM Plex Sans Variable',sans-serif;
+  font-size: 13px;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+  --display: 'Space Grotesk Variable',sans-serif;
+  --mono: 'Geist Mono Variable',monospace;
+  --bg: #efece4;
+  --rail: #e8e4da;
+  --surface: #f9f7f1;
+  --alt: #eeebe1;
+  --raise: #e4e0d4;
+  --text: #1e211c;
+  --muted: #555a50;
+  --subtle: #656a5e;
+  --line: #dbd6c9;
+  --line-strong: #c2bcac;
+  --accent: #485c36;
+  --tint: #dde5cf;
+  --tint-line: #b7c5a2;
+  --primary: #262a23;
+  --on-primary: #f6f4ec;
+  --ok: #37733f;
+  --error: #a5362c;
+  --error-bg: #f9e7e2;
+  --warning: #815710;
+  --warning-bg: #f4e9d0;
+  --log: #1b1e1a;
+  --log-text: #d5dccd;
+  --log-dim: #909a87;
+  --log-error: #f0a297;
+  --log-event: #c3d9a6;
+  --glow: rgba(120,140,95,.18);
+  --sheen: linear-gradient(145deg,rgba(255,255,255,.95),rgba(255,255,255,0) 58%);
+  --shadow: 0 1px 2px rgba(60,55,40,.05),0 14px 34px -22px rgba(60,55,40,.3);
+  --shadow-float: 0 40px 110px -24px rgba(50,45,30,.45);
+  --overlay: rgba(46,43,34,.42);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555a50' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color: var(--text);
+  background: var(--bg);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg: #090a09;
+  --rail: #0f100f;
+  --surface: #141614;
+  --alt: #1b1e1b;
+  --raise: #252825;
+  --text: #eceee8;
+  --muted: #a3a89e;
+  --subtle: #848a7f;
+  --line: #232623;
+  --line-strong: #363a36;
+  --accent: #b9cba3;
+  --tint: #1f251c;
+  --tint-line: #3f4c35;
+  --primary: #e6eadc;
+  --on-primary: #141712;
+  --ok: #86cf8f;
+  --error: #f28b7d;
+  --error-bg: #2a1815;
+  --warning: #e3b66c;
+  --warning-bg: #2a2214;
+  --log: #0b0c0b;
+  --glow: rgba(150,170,120,.075);
+  --sheen: linear-gradient(145deg,rgba(200,215,185,.14),rgba(255,255,255,0) 52%);
+  --shadow: inset 0 1px 0 rgba(255,255,255,.025),0 18px 40px -26px rgba(0,0,0,.9);
+  --shadow-float: 0 40px 120px -20px rgba(0,0,0,.8);
+  --overlay: rgba(0,0,0,.62);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a89e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}

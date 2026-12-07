@@ -1,0 +1,245 @@
+/* ------------------------------------------------------------------
+   Dialogs: create project and command search
+   ------------------------------------------------------------------ */
+
+.studio-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay);
+  backdrop-filter: blur(8px);
+  z-index: 50;
+  animation: fade .15s;
+}
+
+.studio-dialog {
+  position: fixed;
+  z-index: 51;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  max-height: 90dvh;
+  width: 600px;
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--line-strong);
+  border-radius: 32px;
+  background: var(--surface);
+  padding: 30px;
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  overflow: auto;
+  animation: fade .15s;
+}
+
+.dialog-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.dialog-heading h2 {
+  font-size: 30px;
+  font-weight: 300;
+  margin: 10px 0 8px;
+  letter-spacing: -1px;
+}
+
+.dialog-heading p {
+  max-width: 450px;
+}
+
+.dialog-heading .icon-btn {
+  margin: -8px -8px 0 0;
+  border: 1px solid var(--line);
+  background: var(--alt);
+  width: 38px;
+  height: 38px;
+}
+
+.form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.source-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.source-choice button {
+  display: flex;
+  gap: 12px;
+  text-align: left;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--alt);
+  font-size: 13px;
+  transition: border-color .15s,background .15s;
+}
+
+.source-choice button svg {
+  flex: none;
+  color: var(--subtle);
+}
+
+.source-choice button:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.source-choice .selected {
+  background: var(--tint);
+  border-color: var(--tint-line);
+}
+
+.source-choice .selected svg {
+  color: var(--accent);
+}
+
+.source-choice small {
+  display: block;
+  font-size: 11.5px;
+  margin-top: 3px;
+}
+
+.destination {
+  padding: 16px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 22px;
+  background: var(--bg);
+}
+
+.destination code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.dialog-footer {
+  position: sticky;
+  bottom: -30px;
+  z-index: 2;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding: 16px 0;
+  margin-bottom: -14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 17px;
+}
+
+.dialog-footer>span {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.creation-run {
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--alt);
+  padding: 16px 18px;
+}
+
+.creation-run strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.creation-run .status {
+  align-self: center;
+}
+
+.creation-run .run-progress {
+  padding: 16px 0;
+}
+
+.creation-run p {
+  font-size: 12.5px;
+  margin-bottom: 14px;
+}
+
+.command-dialog {
+  width: 560px;
+}
+
+.command-dialog .dialog-heading {
+  margin-bottom: 20px;
+}
+
+.command-dialog .search-field {
+  height: 46px;
+  background: var(--alt);
+}
+
+.command-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 14px;
+  max-height: 340px;
+  overflow: auto;
+  padding: 2px;
+}
+
+.command-results button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 16px;
+  text-align: left;
+  border-radius: 18px;
+  color: var(--muted);
+  transition: background .12s,color .12s;
+}
+
+.command-results button>svg {
+  flex: none;
+}
+
+.command-results button:hover,.command-results button:focus {
+  background: var(--raise);
+  color: var(--text);
+}
+
+.command-results button:focus-visible {
+  outline-offset: -2px;
+}
+
+.command-results button>span {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.command-results button strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.command-results button small {
+  display: block;
+  font: 11px var(--mono);
+  color: var(--subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 4px;
+}
+
+.command-dialog footer {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 15px;
+  font-size: 11.5px;
+  color: var(--subtle);
+}

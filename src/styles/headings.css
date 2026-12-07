@@ -1,0 +1,59 @@
+/* ------------------------------------------------------------------
+   Page and section headings
+   ------------------------------------------------------------------ */
+
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 30px;
+}
+
+.page-heading>div:first-child {
+  min-width: 0;
+}
+
+.page-heading .eyebrow {
+  margin-bottom: 12px;
+}
+
+.page-heading h1+p {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.page-heading .actions {
+  flex: none;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.section-heading h2 {
+  font-size: 20px;
+}
+
+.section-heading h3 {
+  font-size: 15px;
+}
+
+.section-heading p {
+  margin-top: 7px;
+}
+
+.section-heading .eyebrow {
+  margin-bottom: 7px;
+}
+
+.section-heading>.muted {
+  font-size: 10.5px;
+  letter-spacing: 1.4px;
+  color: var(--subtle);
+  white-space: nowrap;
+}

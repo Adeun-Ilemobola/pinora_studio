@@ -1,0 +1,448 @@
+/* ------------------------------------------------------------------
+   Shared utilities and controls
+   ------------------------------------------------------------------ */
+
+.muted {
+  color: var(--muted);
+}
+
+.tiny {
+  font-size: 11.5px;
+}
+
+.eyebrow {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 1.6px;
+  font-weight: 500;
+  color: var(--subtle);
+  line-height: 1.6;
+}
+
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 18px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background .15s,border-color .15s,color .15s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--raise);
+}
+
+.btn.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb,var(--primary) 88%,var(--accent));
+}
+
+.btn.small {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 0 13px;
+}
+
+.btn.danger {
+  color: var(--error);
+  border-color: color-mix(in srgb,var(--error) 55%,transparent);
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: var(--error-bg);
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--muted);
+  transition: background .15s,color .15s;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--raise);
+  color: var(--text);
+}
+
+.text-button,.back-link {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 0;
+  border-radius: 8px;
+}
+
+.text-button:hover:not(:disabled),.back-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.count {
+  min-width: 26px;
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: var(--alt);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font: 11px var(--mono);
+  text-align: center;
+}
+
+.surface {
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 4px 11px 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.status svg {
+  flex: none;
+}
+
+.status-ready,.status-succeeded {
+  color: var(--ok);
+  border-color: color-mix(in srgb,var(--ok) 38%,transparent);
+}
+
+.status-running,.status-stopping {
+  color: var(--accent);
+  border-color: var(--tint-line);
+  background: var(--tint);
+}
+
+.status-failed,.status-invalid,.status-identity-mismatch {
+  color: var(--error);
+  border-color: color-mix(in srgb,var(--error) 45%,transparent);
+  background: var(--error-bg);
+}
+
+.status-missing,.status-inaccessible,.status-incomplete,.status-duplicate,.status-interrupted {
+  color: var(--warning);
+  border-color: color-mix(in srgb,var(--warning) 42%,transparent);
+  background: var(--warning-bg);
+}
+
+.found,.not-found,.local-dot,.busy-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+
+.found,.local-dot {
+  background: var(--ok);
+}
+
+.not-found {
+  background: var(--warning);
+}
+
+.busy-dot {
+  background: var(--accent) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent);
+  animation: pulse 1.6s ease infinite;
+}
+
+.copy-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.copy-path code {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.8;
+}
+
+.copy-path .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.error-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--error);
+  background: var(--error-bg);
+  border: 1px solid color-mix(in srgb,var(--error) 45%,transparent);
+  border-radius: 20px;
+  padding: 15px 18px;
+  font-size: 13px;
+  margin: 12px 0 20px;
+  overflow-wrap: anywhere;
+}
+
+.error-box>svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.error-box>div {
+  flex: 1;
+  min-width: 0;
+}
+
+.error-box strong {
+  font-weight: 500;
+}
+
+.error-box p {
+  color: inherit;
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 8px 10px 8px 18px;
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
+  border-radius: 20px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.attention-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--alt);
+  margin-top: 15px;
+}
+
+.attention-note p {
+  font-size: 12.5px;
+}
+
+.small-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: color-mix(in srgb,var(--warning) 35%,transparent);
+}
+
+.empty-state {
+  padding: 56px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  color: var(--subtle);
+  border: 1px dashed var(--line-strong);
+  border-radius: 26px;
+}
+
+.empty-state.surface {
+  border-style: solid;
+  border-color: var(--line);
+}
+
+.empty-state p {
+  max-width: 420px;
+}
+
+.empty-state h3,.empty-state h2 {
+  color: var(--text);
+}
+
+.empty-state h2 {
+  font-size: 26px;
+  font-weight: 300;
+}
+
+.field-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  margin-bottom: 9px;
+}
+
+.input-action {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.input-action input {
+  flex: 1;
+  min-width: 0;
+}
+
+.input-action .btn {
+  min-height: 42px;
+  flex: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.spin {
+  animation: rotate 1.2s linear infinite;
+}
+
+/* ------------------------------------------------------------------
+   Workspace summary (count pills and stat tiles)
+   ------------------------------------------------------------------ */
+
+.overview-strip {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 30px;
+}
+
+.count-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.count-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 9px 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.count-pill b {
+  font: 400 15px var(--display);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+
+.stat-tile {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 104px;
+  padding: 18px 24px 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.stat-tile>div {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stat-tile strong {
+  font: 300 44px/1 var(--display);
+  letter-spacing: -1.6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.stat-tile.tone-ok svg {
+  color: var(--ok);
+}
+
+.stat-tile.tone-warn svg {
+  color: var(--warning);
+}
+
+.stat-tile.tone-quiet svg {
+  color: var(--subtle);
+}
+
+.stat-tile.tone-quiet strong {
+  color: var(--subtle);
+}

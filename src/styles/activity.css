@@ -1,0 +1,299 @@
+/* ------------------------------------------------------------------
+   Activity
+   ------------------------------------------------------------------ */
+
+.runner-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: none;
+}
+
+.runner-label>i {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.activity-layout {
+  display: grid;
+  grid-template-columns: 244px minmax(0,1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.run-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 690px;
+  overflow: auto;
+  padding: 2px;
+  margin: -2px;
+}
+
+.run-list>button {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  transition: border-color .15s,background .15s;
+}
+
+.run-list>button:hover {
+  border-color: var(--line-strong);
+}
+
+.run-list>button:focus-visible {
+  outline-offset: -2px;
+}
+
+.run-list>button.selected {
+  border-color: var(--tint-line);
+  background: var(--sheen),var(--tint);
+}
+
+.run-list strong {
+  font: 400 15px var(--display);
+  letter-spacing: -.2px;
+  overflow-wrap: anywhere;
+}
+
+.run-list>button>span:last-child {
+  font: 11px var(--mono);
+  color: var(--subtle);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.run-list i {
+  height: 3px;
+  width: 3px;
+  background: var(--subtle);
+  border-radius: 50%;
+  margin: 0 2px;
+}
+
+.operation-inspector {
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+.operation-heading {
+  padding: 24px 24px 18px;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.operation-heading>div:first-child {
+  min-width: 0;
+}
+
+.operation-heading h2 {
+  font-size: 28px;
+  font-weight: 300;
+  letter-spacing: -.9px;
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.operation-heading .actions {
+  flex: none;
+  justify-content: flex-end;
+}
+
+.operation-context {
+  margin: 0 24px;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--alt);
+}
+
+.run-progress {
+  padding: 20px 24px 0;
+}
+
+.run-progress .between {
+  font-size: 12.5px;
+  align-items: flex-start;
+}
+
+.run-progress .between>span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.run-progress strong {
+  font: 11.5px var(--mono);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.run-progress small {
+  display: block;
+  margin-top: 8px;
+}
+
+.meter {
+  height: 6px;
+  background: var(--raise);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.meter i {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  display: block;
+  transition: width .2s;
+}
+
+.indeterminate i {
+  animation: progress 1.4s ease-in-out infinite;
+}
+
+.operation-result {
+  font-size: 13px;
+  padding: 16px 24px 20px;
+  overflow-wrap: anywhere;
+}
+
+.operation-result.failure {
+  color: var(--error);
+}
+
+.log-toolbar {
+  padding: 10px 14px 10px 24px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.log-toolbar strong {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.log-toolbar .inline>span {
+  color: var(--subtle);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-toolbar select {
+  height: 32px;
+  font-size: 11.5px;
+  padding: 0 30px 0 13px;
+  background-color: var(--alt);
+  background-position: right 11px center;
+  background-size: 11px;
+  flex: none;
+}
+
+.follow-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--alt);
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.log-output {
+  background: var(--log);
+  color: var(--log-text);
+  height: clamp(250px,40vh,460px);
+  overflow: auto;
+  margin: 0 10px;
+  padding: 14px 0;
+  border-radius: 20px;
+  scrollbar-color: #3a3f39 transparent;
+}
+
+.log-output:focus-visible {
+  outline-offset: -2px;
+}
+
+.log-line {
+  display: grid;
+  grid-template-columns: 36px 50px minmax(0,1fr);
+  gap: 10px;
+  padding: 2px 18px;
+  line-height: 1.75;
+}
+
+.log-sequence {
+  color: var(--log-dim);
+  opacity: .75;
+  text-align: right;
+  font: 11px/1.9 var(--mono);
+}
+
+.log-stream {
+  color: var(--log-dim);
+  font: 11px/1.9 var(--mono);
+}
+
+.log-line code {
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.log-line.stderr code {
+  color: var(--log-error);
+}
+
+.log-line.structured code {
+  color: var(--log-event);
+}
+
+.log-placeholder {
+  font: 12px/1.8 var(--mono);
+  color: var(--log-dim);
+  padding: 12px 22px;
+}
+
+.log-footer {
+  font: 10.5px var(--mono);
+  color: var(--subtle);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px 16px;
+}

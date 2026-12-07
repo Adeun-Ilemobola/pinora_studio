@@ -1,0 +1,215 @@
+/* ------------------------------------------------------------------
+   Settings
+   ------------------------------------------------------------------ */
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(300px,.85fr);
+  gap: 12px;
+  max-width: 1120px;
+  align-items: start;
+}
+
+.settings-layout>aside {
+  min-width: 0;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 26px;
+}
+
+.settings-form>h2 {
+  margin-top: -20px;
+  font-size: 26px;
+  font-weight: 300;
+}
+
+.version-badge {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 10px 16px;
+  font: 11px var(--mono);
+  letter-spacing: .5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.theme-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.theme-options button {
+  padding: 10px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--alt);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  color: var(--muted);
+  transition: border-color .15s,background .15s,color .15s;
+}
+
+.theme-options button:before {
+  content: '';
+  width: 100%;
+  height: 46px;
+  margin-bottom: 3px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(135deg,#f9f7f1 0 50%,#dde5cf 50% 68%,#efece4 68%);
+}
+
+.theme-options button:nth-child(2):before {
+  background: linear-gradient(135deg,#141614 0 50%,#1f251c 50% 68%,#090a09 68%);
+}
+
+.theme-options button:nth-child(3):before {
+  background: linear-gradient(135deg,#f9f7f1 0 50%,#141614 50%);
+}
+
+.theme-options button:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.theme-options button.selected {
+  background: var(--tint);
+  border-color: var(--tint-line);
+  color: var(--text);
+}
+
+.theme-options button.selected svg {
+  color: var(--accent);
+}
+
+.diagnostics {
+  padding: 26px;
+  min-width: 0;
+}
+
+.diagnostics h2 {
+  margin-top: 6px;
+  font-size: 26px;
+  font-weight: 300;
+}
+
+.diagnostics .between {
+  align-items: flex-start;
+}
+
+.diagnostics .between>.icon-btn {
+  border: 1px solid var(--line);
+  background: var(--alt);
+  width: 38px;
+  height: 38px;
+}
+
+.diagnostics>.inline {
+  margin-top: 20px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cli-result {
+  margin: 18px 0 10px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb,var(--warning) 38%,transparent);
+  border-radius: 20px;
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.cli-result.compatible {
+  color: var(--ok);
+  background: var(--alt);
+  border-color: var(--line);
+}
+
+.cli-result strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cli-result code {
+  display: block;
+  margin: 10px 0 6px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.cli-result p {
+  font-size: 12px;
+}
+
+.tool-list>div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.tool-list .tool-dot {
+  margin-top: 6px;
+}
+
+.tool-list>div>div {
+  min-width: 0;
+  flex: 1;
+}
+
+.tool-list strong {
+  font: 13px var(--mono);
+  font-weight: 500;
+}
+
+.tool-list p {
+  font-size: 12px;
+  margin: 3px 0;
+}
+
+.tool-list code {
+  font-size: 11px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--subtle);
+}
+
+.storage-note {
+  padding: 26px 26px 10px;
+}
+
+.storage-note h3 {
+  margin: 10px 0;
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.storage-note p {
+  font-size: 12.5px;
+}
+
+.storage-note .field-label {
+  font-size: 11.5px;
+  font-weight: 400;
+  margin: 18px 0 2px;
+  color: var(--subtle);
+}
+
+.storage-note>p:last-child {
+  margin-top: 16px;
+  font-size: 12px;
+}

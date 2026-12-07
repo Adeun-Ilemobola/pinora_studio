@@ -1,0 +1,356 @@
+/* ------------------------------------------------------------------
+   Motion
+   ------------------------------------------------------------------ */
+
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: .5;
+  }
+}
+
+@keyframes progress {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(390%);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Responsive
+   ------------------------------------------------------------------ */
+
+@media (min-width:1600px) {
+  .main-content {
+    padding-left: 40px;
+    padding-right: 36px;
+  }
+  .project-grid {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+  .portfolio-layout {
+    grid-template-columns: minmax(0,1fr) 290px;
+  }
+}
+
+@media (max-width:1250px) {
+  .sidebar {
+    width: 204px;
+  }
+  h1 {
+    font-size: 33px;
+  }
+  .project-heading h1 {
+    font-size: 30px;
+  }
+  .portfolio-layout {
+    grid-template-columns: minmax(0,1fr) 232px;
+    gap: 16px;
+  }
+  .workspace-columns {
+    grid-template-columns: minmax(0,1fr) 272px;
+  }
+  .architecture-node {
+    padding: 26px 8px 16px;
+  }
+  .connection {
+    width: 56px;
+  }
+  .inspection-label {
+    display: none;
+  }
+  .source-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .activity-layout {
+    grid-template-columns: 208px minmax(0,1fr);
+  }
+  .planning-columns {
+    grid-template-columns: minmax(0,1fr) minmax(280px,1fr);
+  }
+  .planning-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width:1050px) {
+  .portfolio-aside {
+    display: none;
+  }
+  .portfolio-layout {
+    display: block;
+  }
+  .workspace-columns,.settings-layout,.planning-columns,.activity-layout,.identity-grid {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .workflow-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .connection {
+    width: 64px;
+  }
+  .planning-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .run-list {
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+  .run-list>button {
+    width: 200px;
+    flex: none;
+  }
+  .settings-layout>aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  .storage-note {
+    padding-top: 16px;
+  }
+}
+
+/* Below 900px the rail becomes a horizontal pill bar so content keeps its width. */
+@media (max-width:900px) {
+  .studio-shell {
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+  }
+  .sidebar {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 8px;
+    border-radius: 999px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .brand {
+    padding: 0;
+    flex: none;
+    border-radius: 50%;
+  }
+  .brand>span:last-child,.command-trigger,.nav-section-label,.sidebar-invitation,.sidebar-footer,.collection-nav p {
+    display: none;
+  }
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+  }
+  .main-nav,.collection-nav {
+    flex-direction: row;
+    flex: none;
+  }
+  .collection-nav:has(button) {
+    border-left: 1px solid var(--line-strong);
+    padding-left: 8px;
+    margin-left: 2px;
+  }
+  .main-nav button,.collection-nav button,.settings-nav {
+    flex: none;
+    min-height: 38px;
+    white-space: nowrap;
+  }
+  .main-nav button:focus-visible,.collection-nav button:focus-visible,.settings-nav:focus-visible,.brand:focus-visible {
+    outline-offset: -2px;
+  }
+  .nav-count,.main-nav .busy-dot {
+    margin-left: 2px;
+  }
+  .collection-nav button span:last-child {
+    max-width: 150px;
+  }
+  .sidebar-bottom {
+    margin: 0 0 0 auto;
+    padding: 0 0 0 6px;
+    flex: none;
+  }
+  .settings-nav {
+    width: auto;
+    margin: 0;
+  }
+  .topbar {
+    height: 48px;
+    padding: 0 4px;
+  }
+  .main-content {
+    padding: 16px 10px 24px 12px;
+  }
+  .activity-dock {
+    margin: 2px 4px 0;
+  }
+  h1 {
+    font-size: 30px;
+    letter-spacing: -1px;
+  }
+  .project-heading h1 {
+    font-size: 27px;
+  }
+  .page-heading {
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .section-heading>.muted,.runner-label {
+    display: none;
+  }
+  .project-symbol.large {
+    width: 54px;
+    height: 54px;
+  }
+  .project-title {
+    gap: 14px;
+  }
+  .library-tools select {
+    max-width: 160px;
+  }
+  .stat-tile {
+    min-height: 92px;
+  }
+  .stat-tile strong {
+    font-size: 38px;
+  }
+  .settings-layout>aside {
+    display: block;
+  }
+  .architecture-node {
+    padding: 26px 6px 16px;
+  }
+  .connection {
+    width: 46px;
+  }
+  .log-toolbar .inline>span {
+    display: none;
+  }
+}
+
+@media (max-width:640px) {
+  .page-heading,.operation-heading,.latest-operation {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .page-heading .actions,.operation-heading .actions {
+    justify-content: flex-start;
+  }
+  .latest-operation>div:last-child {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+  }
+  .topbar-local {
+    display: none;
+  }
+  .project-grid,.source-grid,.planning-fields,.source-choice,.workflow-list {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .library-tools {
+    flex-wrap: wrap;
+  }
+  .search-field {
+    flex-basis: 100%;
+  }
+  .library-tools select {
+    flex: 1;
+    max-width: none;
+  }
+  .project-list .project-tile {
+    grid-template-columns: 46px minmax(0,1fr);
+  }
+  .project-list footer {
+    grid-column: 1/3;
+    grid-row: 3;
+    padding-top: 10px;
+  }
+  .project-list .star {
+    top: 14px;
+    transform: none;
+  }
+  .architecture-nodes {
+    flex-direction: column;
+    padding: 22px 0;
+  }
+  .architecture-node {
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    flex: none;
+  }
+  .connection {
+    flex-direction: row;
+    width: auto;
+    gap: 8px;
+    padding: 8px 0;
+  }
+  .connection svg {
+    transform: rotate(90deg);
+  }
+  .map-footer,.log-footer,.library-caption {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .log-toolbar {
+    flex-wrap: wrap;
+    padding-left: 16px;
+  }
+  .log-line {
+    grid-template-columns: 30px minmax(0,1fr);
+  }
+  .log-stream {
+    display: none;
+  }
+  .dock-label,.dock-divider {
+    display: none;
+  }
+  .studio-dialog {
+    padding: 22px;
+    border-radius: 26px;
+  }
+  .dialog-footer {
+    bottom: -22px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dialog-heading h2 {
+    font-size: 25px;
+  }
+  .planning-notes,.task-board,.identity-grid article,.settings-form,.diagnostics {
+    padding: 18px;
+  }
+  .stat-tile {
+    padding: 14px 16px;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  *,*:before,*:after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .project-tile:hover {
+    transform: none;
+  }
+}

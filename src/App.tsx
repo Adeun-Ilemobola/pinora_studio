@@ -11,7 +11,7 @@ import { Settings } from "./components/studio/Settings";
 import { CreateProject } from "./components/studio/CreateProject";
 import { StudioDialog } from "./components/studio/StudioDialog";
 import { ErrorBox } from "./components/studio/Primitives";
-import "./App.css";
+import "./styles/index.css";
 type Page = "portfolio" | "favorites" | "project" | "activity" | "settings" | "group";
 export default function App() {
   const c = useWorkspace();
