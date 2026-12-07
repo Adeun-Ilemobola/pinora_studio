@@ -418,6 +418,445 @@ async function syntheticStudioFixture() {
         state.requests.push(args);
         return;
       }
+      if (cmd === "list_repositories" || cmd === "refresh_repository") {
+        state.repoListCalls = (state.repoListCalls || 0) + 1;
+        const makeRepo = (id, name, repo, branch, sha, overrides = {}) => ({
+          id,
+          name,
+          purpose: `${name} ecosystem repository`,
+          owner: "Adeun-Ilemobola",
+          repo,
+          remote_url: `https://github.com/Adeun-Ilemobola/${repo}`,
+          configured_local_path: null,
+          resolved_local_path: `C:/test/repos/${repo}`,
+          local_path_source: "sibling",
+          local: {
+            status: "ready",
+            git_available: true,
+            git_version: "git version 2.55.0",
+            root: `C:/test/repos/${repo}`,
+            active_branch: branch,
+            detached_head: false,
+            head_commit: {
+              sha,
+              short_sha: sha.slice(0, 7),
+              author: "Adeun",
+              date: "2026-12-06T12:00:00Z",
+              subject: `feat(${id}): synthetic commit summary`,
+              parents: ["1111111111111111111111111111111111111111"],
+              refs: [`HEAD -> ${branch}`],
+              files_changed: 3,
+              insertions: 42,
+              deletions: 7,
+              remote_present: true,
+              html_url: `https://github.com/Adeun-Ilemobola/${repo}/commit/${sha}`,
+            },
+            upstream_branch: `origin/${branch}`,
+            tracking_ahead: 0,
+            tracking_behind: 0,
+            tracking_status: "up_to_date",
+            remotes: [
+              {
+                name: "origin",
+                fetch_url: `https://github.com/Adeun-Ilemobola/${repo}.git`,
+                push_url: `https://github.com/Adeun-Ilemobola/${repo}.git`,
+              },
+            ],
+            local_branches: [
+              {
+                name: branch,
+                kind: "local",
+                sha,
+                short_sha: sha.slice(0, 7),
+                is_current: true,
+                is_default: false,
+                upstream: `origin/${branch}`,
+                ahead: 0,
+                behind: 0,
+                track_status: "up_to_date",
+                last_commit_date: "2026-12-06T12:00:00Z",
+                last_commit_subject: `feat(${id}): synthetic commit summary`,
+                html_url: null,
+              },
+            ],
+            remote_tracking_branches: [
+              {
+                name: `origin/${branch}`,
+                kind: "remote_tracking",
+                sha,
+                short_sha: sha.slice(0, 7),
+                is_current: false,
+                is_default: false,
+                upstream: null,
+                ahead: null,
+                behind: null,
+                track_status: null,
+                last_commit_date: "2026-12-06T12:00:00Z",
+                last_commit_subject: `feat(${id}): synthetic commit summary`,
+                html_url: null,
+              },
+            ],
+            tags: [
+              {
+                name: "v0.8.0-alpha",
+                sha,
+                short_sha: sha.slice(0, 7),
+                source: "local",
+                date: "2026-12-04T12:00:00Z",
+                message: "Alpha tag",
+              },
+            ],
+            working_tree: {
+              clean: true,
+              staged: 0,
+              unstaged: 0,
+              untracked: 0,
+              renamed: 0,
+              deleted: 0,
+              conflicted: 0,
+              total: 0,
+              truncated: false,
+              files: [],
+            },
+            manifest_version: id === "pinora_template" ? "0.8.0-alpha" : "0.1.0",
+            manifest_source:
+              id === "pinora_template"
+                ? "pinora.toml"
+                : id === "pinora_studio"
+                  ? "package.json"
+                  : "Cargo.toml",
+            observed_at: Date.now(),
+            error: null,
+          },
+          remote: {
+            status: "ok",
+            description: `${name} GitHub repository`,
+            default_branch: "main",
+            visibility: "public",
+            archived: false,
+            pushed_at: "2026-12-06T12:00:00Z",
+            open_issues_count: 1,
+            html_url: `https://github.com/Adeun-Ilemobola/${repo}`,
+            branches: [
+              {
+                name: "main",
+                kind: "remote_github",
+                sha: "b4911cee6fb36bb2b2806b9d0b4caa6def2ab93a",
+                short_sha: "b4911ce",
+                is_current: false,
+                is_default: true,
+                upstream: null,
+                ahead: null,
+                behind: null,
+                track_status: null,
+                last_commit_date: null,
+                last_commit_subject: null,
+                html_url: `https://github.com/Adeun-Ilemobola/${repo}/tree/main`,
+              },
+              ...(branch !== "main"
+                ? [
+                    {
+                      name: branch,
+                      kind: "remote_github",
+                      sha,
+                      short_sha: sha.slice(0, 7),
+                      is_current: false,
+                      is_default: false,
+                      upstream: null,
+                      ahead: null,
+                      behind: null,
+                      track_status: null,
+                      last_commit_date: null,
+                      last_commit_subject: null,
+                      html_url: `https://github.com/Adeun-Ilemobola/${repo}/tree/${branch}`,
+                    },
+                  ]
+                : []),
+            ],
+            tags: [
+              {
+                name: "v0.8.0-alpha",
+                sha,
+                short_sha: sha.slice(0, 7),
+                source: "remote",
+                date: null,
+                message: null,
+              },
+            ],
+            observed_at: Date.now(),
+            stale: false,
+            rate_limit: {
+              limit: 60,
+              remaining: 54,
+              reset_at: Math.floor(Date.now() / 1000) + 3000,
+              authenticated: false,
+            },
+            error: null,
+          },
+          sync: {
+            state: "synced",
+            comparison_ref: `GitHub ${branch}`,
+            remote_branch: branch,
+            remote_sha: sha,
+            ahead: 0,
+            behind: 0,
+            detail: `Local branch \`${branch}\` matches freshly observed GitHub \`${branch}\`.`,
+          },
+          diagnostics: [],
+          last_refreshed_at: Date.now(),
+          ...overrides,
+        });
+
+        const templateRepo = makeRepo(
+          "pinora_template",
+          "Pinora Template",
+          "Pinora_Templat",
+          "feature/ui-gpui-migration",
+          "f38253e89e8cd561573e46f39d23a5fdb5a7061c"
+        );
+        templateRepo.local.working_tree = {
+          clean: false,
+          staged: 1,
+          unstaged: 1,
+          untracked: 1,
+          renamed: 0,
+          deleted: 0,
+          conflicted: 0,
+          total: 3,
+          truncated: false,
+          files: [
+            {
+              path: "Firmware_Templates/src/modules/composite/hc595.rs",
+              original_path: null,
+              category: "untracked",
+              index_status: "?",
+              worktree_status: "?",
+            },
+            {
+              path: "UI_GPUI/src/pages/dashboard.rs",
+              original_path: null,
+              category: "unstaged",
+              index_status: ".",
+              worktree_status: "M",
+            },
+            {
+              path: "pinora.toml",
+              original_path: null,
+              category: "staged",
+              index_status: "M",
+              worktree_status: ".",
+            },
+          ],
+        };
+
+        const cliRepo = makeRepo(
+          "pinora_cli",
+          "Pinora CLI",
+          "pinora_cli",
+          "main",
+          "eb1745609b1c2da2a6ae9b901ec8dff287bb0e9a"
+        );
+        cliRepo.remote.status = "offline";
+        cliRepo.remote.error = "Synthetic offline remote test state.";
+        cliRepo.sync.state = "offline";
+        cliRepo.sync.detail = "Remote GitHub status unavailable (offline).";
+
+        const studioRepo = makeRepo(
+          "pinora_studio",
+          "Pinora Studio",
+          "pinora_studio",
+          "feature/studio-modernization",
+          "462605c3b9080a1e9f7658ce791813cf268a2539"
+        );
+
+        const all = [templateRepo, cliRepo, studioRepo];
+        if (cmd === "refresh_repository") {
+          return all.find(r => r.id === args.repoId) || all[0];
+        }
+        return all;
+      }
+      if (cmd === "save_repository_path") {
+        return {
+          ...(await window.__TAURI_INTERNALS__.invoke("refresh_repository", {
+            repoId: args.repoId,
+          })),
+          configured_local_path: args.localPath || null,
+        };
+      }
+      if (cmd === "load_repository_history") {
+        return {
+          repo_id: args.repoId,
+          source: args.source,
+          branch: args.branch || "feature/ui-gpui-migration",
+          items: [
+            {
+              sha: "f38253e89e8cd561573e46f39d23a5fdb5a7061c",
+              short_sha: "f38253e",
+              author: "Adeun",
+              date: "2026-12-04T12:00:00Z",
+              subject: "test(lidar): verify 3D Point Map and docs",
+              parents: ["b4911cee6fb36bb2b2806b9d0b4caa6def2ab93a"],
+              refs: ["HEAD -> feature/ui-gpui-migration"],
+              files_changed: 4,
+              insertions: 120,
+              deletions: 18,
+              remote_present: true,
+              html_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/commit/f38253e89e8cd561573e46f39d23a5fdb5a7061c",
+            },
+          ],
+          page: args.page || 1,
+          per_page: args.perPage || 15,
+          has_more: false,
+          notice: null,
+        };
+      }
+      if (cmd === "load_commit_detail") {
+        return {
+          sha: args.sha,
+          short_sha: args.sha.slice(0, 7),
+          author: "Adeun",
+          date: "2026-12-04T12:00:00Z",
+          subject: "test(lidar): verify 3D Point Map and docs",
+          body: "Synthetic commit detail body.",
+          parents: ["b4911cee6fb36bb2b2806b9d0b4caa6def2ab93a"],
+          files_changed: 1,
+          insertions: 12,
+          deletions: 2,
+          files: [
+            {
+              path: "UI_GPUI/src/lidar/renderer.rs",
+              previous_path: null,
+              status: "modified",
+              additions: 12,
+              deletions: 2,
+            },
+          ],
+          files_truncated: false,
+          html_url: `https://github.com/Adeun-Ilemobola/Pinora_Templat/commit/${args.sha}`,
+        };
+      }
+      if (cmd === "load_repository_actions") {
+        return {
+          repo_id: args.repoId,
+          status: "ok",
+          items: [
+            {
+              id: 501,
+              name: "CI",
+              display_title: "Verify firmware and UI",
+              status: "completed",
+              conclusion: "success",
+              branch: "feature/ui-gpui-migration",
+              head_sha: "f38253e89e8cd561573e46f39d23a5fdb5a7061c",
+              short_sha: "f38253e",
+              event: "push",
+              created_at: "2026-12-04T12:00:00Z",
+              updated_at: "2026-12-04T12:03:00Z",
+              html_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/actions/runs/501",
+            },
+          ],
+          page: 1,
+          has_more: false,
+          observed_at: Date.now(),
+          stale: false,
+          error: null,
+        };
+      }
+      if (cmd === "load_repository_releases") {
+        return {
+          repo_id: args.repoId,
+          status: "ok",
+          releases: [
+            {
+              id: 601,
+              tag_name: "v0.8.0-alpha",
+              name: "0.8.0 Alpha",
+              draft: false,
+              prerelease: true,
+              published_at: "2026-12-01T12:00:00Z",
+              body_excerpt: "Synthetic pre-release notes.",
+              html_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/releases/tag/v0.8.0-alpha",
+            },
+          ],
+          remote_tags: [
+            {
+              name: "v0.8.0-alpha",
+              sha: "f38253e89e8cd561573e46f39d23a5fdb5a7061c",
+              short_sha: "f38253e",
+              source: "remote",
+              date: null,
+              message: null,
+            },
+          ],
+          local_tags: [
+            {
+              name: "v0.8.0-alpha",
+              sha: "f38253e89e8cd561573e46f39d23a5fdb5a7061c",
+              short_sha: "f38253e",
+              source: "local",
+              date: "2026-12-01T12:00:00Z",
+              message: "Alpha",
+            },
+          ],
+          manifest_version: "0.8.0-alpha",
+          manifest_source: "pinora.toml",
+          page: 1,
+          has_more: false,
+          observed_at: Date.now(),
+          stale: false,
+          error: null,
+        };
+      }
+      if (cmd === "load_repository_collaboration") {
+        return {
+          repo_id: args.repoId,
+          status: "ok",
+          issues: [
+            {
+              number: 12,
+              kind: "issue",
+              title: "Support HC595 shift register module",
+              state: "open",
+              draft: false,
+              author: "adeun",
+              labels: ["firmware"],
+              created_at: "2026-12-01T00:00:00Z",
+              updated_at: "2026-12-02T00:00:00Z",
+              comments: 2,
+              html_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/issues/12",
+            },
+          ],
+          pull_requests: [
+            {
+              number: 15,
+              kind: "pull_request",
+              title: "GPUI 3D LiDAR polish",
+              state: "open",
+              draft: false,
+              author: "adeun",
+              labels: ["ui"],
+              created_at: "2026-12-03T00:00:00Z",
+              updated_at: "2026-12-04T00:00:00Z",
+              comments: 1,
+              html_url:
+                "https://github.com/Adeun-Ilemobola/Pinora_Templat/pull/15",
+            },
+          ],
+          page: 1,
+          has_more: false,
+          observed_at: Date.now(),
+          stale: false,
+          error: null,
+        };
+      }
+      if (cmd === "open_repository_location" || cmd === "open_repository_url") {
+        state.requests.push({ cmd, ...args });
+        return;
+      }
       if (cmd === "export_operation") return "C:/test/exports/operation.log";
       if (cmd === "start_operation") {
         state.readyAtStart = [...listeners.values()].some(
@@ -983,7 +1422,14 @@ async function main() {
     assertions += 3;
     await shot("failed-run-dark");
 
-    // 10. Global shortcuts & Command Palette.
+    // 10. Global shortcuts & Command Palette + Phase 05 Repositories views.
+    assert.equal(
+      await page.evaluate(() => __TEST.state.repoListCalls || 0),
+      0,
+      "Expected zero eager repository fetches before visiting Repositories"
+    );
+    assertions += 1;
+
     await page.keyboard.press("Control+1");
     await page
       .getByRole("heading", { name: "Made here. Built next.", exact: true })
@@ -996,6 +1442,106 @@ async function main() {
     await page
       .getByRole("heading", { name: "Every run has a story.", exact: true })
       .waitFor();
+    await page.keyboard.press("Control+4");
+    await page
+      .getByRole("heading", { name: "Pinora repositories.", exact: true })
+      .waitFor();
+    await page
+      .getByRole("heading", { name: "Pinora Template", exact: true })
+      .waitFor();
+    await page
+      .getByRole("heading", { name: "Pinora CLI", exact: true })
+      .waitFor();
+    await page
+      .getByRole("heading", { name: "Pinora Studio", exact: true })
+      .waitFor();
+    await assertFitsViewport();
+    await shot("repositories-dark-1440");
+    assertions += 2;
+
+    // Inspect Pinora Template details & all 7 tabs.
+    await page.getByRole("button", { name: "Inspect" }).first().click();
+    await page
+      .getByRole("heading", { name: "Pinora Template", exact: true })
+      .waitFor();
+    await assertFitsViewport();
+    await shot("repository-detail-dark-1440");
+
+    await page.getByRole("button", { name: "Branches", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "Search branches" })
+      .fill("gpui");
+    await page.getByText("feature/ui-gpui-migration").first().waitFor();
+    assertions += 1;
+
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page
+      .getByText("test(lidar): verify 3D Point Map and docs", { exact: true })
+      .click();
+    await page
+      .getByText("UI_GPUI/src/lidar/renderer.rs", { exact: true })
+      .waitFor();
+    await shot("repository-history-dark-1440");
+    assertions += 1;
+
+    await page
+      .getByRole("button", { name: /^Changes/ })
+      .click();
+    await page
+      .getByText("Firmware_Templates/src/modules/composite/hc595.rs", {
+        exact: true,
+      })
+      .waitFor();
+    assertions += 1;
+
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
+    await page
+      .getByText("Verify firmware and UI", { exact: true })
+      .waitFor();
+    assertions += 1;
+
+    await page
+      .getByRole("button", { name: "Releases & tags", exact: true })
+      .click();
+    await page.getByText("0.8.0 Alpha", { exact: true }).waitFor();
+    assertions += 1;
+
+    await page
+      .getByRole("button", { name: "Issues & PRs", exact: true })
+      .click();
+    await page.getByText("#15 GPUI 3D LiDAR polish", { exact: true }).waitFor();
+    await page
+      .getByText("#12 Support HC595 shift register module", { exact: true })
+      .waitFor();
+    assertions += 1;
+
+    // Responsive 800x600 check on Repositories view.
+    await page.getByRole("button", { name: "All repositories" }).click();
+    await page.setViewportSize({ width: 800, height: 600 });
+    await assertFitsViewport();
+    await shot("repositories-dark-800");
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Light theme check on Repositories view via Settings theme preference.
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Paper", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains("dark")
+    );
+    await page.keyboard.press("Control+4");
+    await page
+      .getByRole("heading", { name: "Pinora Template", exact: true })
+      .waitFor();
+    await assertFitsViewport();
+    await shot("repositories-light-1440");
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Graphite", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).click();
+    await page.waitForFunction(
+      () => document.documentElement.classList.contains("dark")
+    );
+
     await page.keyboard.press("Control+,");
     await page
       .getByRole("heading", { name: "Tools of the trade.", exact: true })

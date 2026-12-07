@@ -130,6 +130,21 @@
   border-top: 1px solid var(--line);
 }
 
+.repo-card-footer > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-card-footer .actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex: none;
+}
+
 .repo-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -151,19 +166,25 @@
 .repo-panel dl {
   display: grid;
   grid-template-columns: minmax(110px, 140px) minmax(0, 1fr);
+  align-items: start;
   gap: 10px 14px;
   margin: 0;
 }
 
 .repo-panel dt {
+  margin: 0;
+  padding: 2px 0;
   font-size: 12px;
   color: var(--subtle);
+  line-height: 1.45;
 }
 
 .repo-panel dd {
   margin: 0;
+  padding: 2px 0;
   font-size: 13px;
   color: var(--text);
+  line-height: 1.45;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -295,6 +316,14 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.repo-toolbar .segmented button {
+  width: auto;
+  height: 32px;
+  padding: 0 13px;
+  white-space: nowrap;
+  font-size: 12px;
 }
 
 .changes-summary-strip {

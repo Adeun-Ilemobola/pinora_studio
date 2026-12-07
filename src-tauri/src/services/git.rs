@@ -308,7 +308,7 @@ pub fn inspect_local_repo_with_git(
     .and_then(|o| parse_single_commit_line(&String::from_utf8_lossy(&o.stdout)));
 
     let refs_format =
-        "%(refname)%x1f%(refname:short)%x1f%(objectname)%x1f%(objectname:short)%x1f%(upstream:short)%x1f%(upstream:track)%x1f%(HEAD)%x1f%(committerdate:iso-strict)%x1f%(subject)";
+        "%(refname)%1f%(refname:short)%1f%(objectname)%1f%(objectname:short)%1f%(upstream:short)%1f%(upstream:track)%1f%(HEAD)%1f%(committerdate:iso-strict)%1f%(subject)";
     let (local_branches, remote_tracking_branches, tags) = run_git_command(
         git_exe,
         Some(&canonical_root),

@@ -453,7 +453,7 @@ export function describeSyncState(sync: SyncComparison): {
     case "no_remote_match":
       return { label: "Local-only branch", tone: "muted" };
     case "offline":
-      return { label: "Offline", tone: "warn" };
+      return { label: "Sync unavailable", tone: "warn" };
     case "remote_only":
       return { label: "Remote only", tone: "muted" };
     default:
@@ -498,7 +498,7 @@ export function describeRemoteStatus(remote: RemoteRepoInfo): {
     case "ok":
       return { label: "GitHub connected", tone: "ok" };
     case "offline":
-      return { label: "Offline", tone: "warn" };
+      return { label: "GitHub offline", tone: "warn" };
     case "rate_limited":
       return { label: "Rate limited", tone: "warn" };
     case "not_found":
