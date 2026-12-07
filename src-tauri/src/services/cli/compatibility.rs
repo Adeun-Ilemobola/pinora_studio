@@ -211,7 +211,7 @@ pub fn evaluate_compatibility(
             title: "GPUI template scaffolding requires updated CLI binary and provider profile (MOD-0007)".into(),
             detail: gpui_detail,
             remediation: Some(
-                "Inspect the Providers and Template Workspace views to coordinate `UI/` vs `UI_GPUI/` selection in Phase 08.".into(),
+                "Configure a compatible Pinora CLI executable in Settings and select a GPUI or Tauri provider profile in the Create Project dialog.".into(),
             ),
         });
     }
@@ -233,13 +233,20 @@ pub fn evaluate_compatibility(
         )
     } else if source.supports_versioned_projects {
         (
-            if has_v2_entries || registry.versioned_index_exists {
+            if registry.missing_count > 0 || registry.invalid_count > 0 || !registry.duplicate_ids.is_empty() {
                 "attention"
             } else {
-                "partial"
+                "compatible"
             },
-            "CLI source introduces v2 project manifests & `projects.json`; Studio discovery reads v1 `esp_rust_projects.json`",
-            "Current `pinora_cli` source adds `.pinora/project_config.json` schema v2 (`components` map) and `${PINORA_HOME:-~/.pinora}/projects.json` while retaining legacy v1 compatibility. Studio Phase 07 inspects both read-only; full v2 project workspace adoption is scheduled for Phase 08.".into(),
+            if has_v2_entries || registry.versioned_index_exists {
+                "Dual registries (`projects.json` + `esp_rust_projects.json`) and schema v1/v2 manifests aligned"
+            } else {
+                "Studio supports both modern `projects.json` (v2) and legacy `esp_rust_projects.json` (v1)"
+            },
+            format!(
+                "Studio discovers and inspects both versioned `${{PINORA_HOME:-~/.pinora}}/projects.json` (schema v2 `components` manifests) and legacy `esp_rust_projects.json` (schema v1) read-only while preserving stable project identity keys. {}",
+                registry.consistency_summary
+            ),
         )
     } else {
         (
