@@ -27,7 +27,7 @@ pub fn inspect_project_git(root: &Path) -> ProjectGitInfo {
         );
     };
 
-    let local = git::inspect_local_repo_with_git(&git_exe, root, DEFAULT_GIT_TIMEOUT);
+    let local = git::inspect_local_repo_with_git(root, &git_exe, DEFAULT_GIT_TIMEOUT);
     if local.status != "ready" {
         return ProjectGitInfo {
             available: false,
@@ -54,8 +54,8 @@ pub fn inspect_project_git(root: &Path) -> ProjectGitInfo {
     // Load a small bounded slice of recent local commits strictly read-only.
     let recent_commits = git::inspect_local_history_with_git(
         "project",
-        &git_exe,
         root,
+        &git_exe,
         None,
         1,
         8,

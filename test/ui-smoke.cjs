@@ -199,11 +199,63 @@ async function syntheticStudioFixture() {
 
   const garden = makeProject(
     "garden_controller",
-    "8f31a240-1234-4abc-8abc-012345678901"
+    "8f31a240-1234-4abc-8abc-012345678901",
+    {
+      schema_version: 2,
+      metadata_format: "v2_composable",
+      registry_sources: ["modern_index", "legacy_registry"],
+      ui_variant: "gpui",
+      workflow_engine: "providers-v1",
+      profile: "gpui_dev",
+      project_version: "0.9.0-beta",
+      has_git: true,
+      git_branch: "main",
+      has_pinora_toml: true,
+      component_providers: {
+        firmware: "esp_idf_rust",
+        protocol: "rust",
+        ui: "gpui",
+      },
+      compatibility: "compatible",
+      diagnostic_count: 0,
+      parts: [
+        {
+          ...makePart("firmware", "Firmware", "C:/test/garden_controller/Firmware"),
+          provider: "esp_idf_rust",
+          framework: "ESP-IDF Rust",
+          origin: "declared_and_found",
+          version: "0.9.0-beta",
+        },
+        {
+          ...makePart("protocol", "Shared protocol", "C:/test/garden_controller/protocol"),
+          provider: "rust",
+          framework: "Rust Library",
+          origin: "declared_and_found",
+          version: "0.9.0-beta",
+        },
+        {
+          ...makePart("ui", "Desktop app (GPUI)", "C:/test/garden_controller/UI_GPUI"),
+          provider: "gpui",
+          framework: "GPUI (gpui-kit)",
+          origin: "declared_and_found",
+          version: "0.9.0-beta",
+        },
+      ],
+    }
   );
   const desk = makeProject(
     "desk_light",
-    "b772c119-5678-4abc-8abc-012345678901"
+    "b772c119-5678-4abc-8abc-012345678901",
+    {
+      schema_version: 1,
+      metadata_format: "v1_legacy",
+      registry_sources: ["legacy_registry"],
+      ui_variant: "tauri",
+      workflow_engine: "legacy-justfile",
+      has_git: false,
+      compatibility: "legacy",
+      diagnostic_count: 0,
+    }
   );
   const localCatalog = makeProject(
     "sandbox_notes",
@@ -284,6 +336,8 @@ async function syntheticStudioFixture() {
     listOperationsCalls: 0,
     loadWorkspaceCalls: 0,
     fingerprintCalls: 0,
+    projectDetailCalls: 0,
+    creationOptionsCalls: 0,
     fingerprintVersion: 1,
     capabilities: JSON.parse(
       localStorage.getItem("studio-capabilities") ||
@@ -1539,6 +1593,237 @@ async function syntheticStudioFixture() {
         }
         return structuredClone(op);
       }
+      if (cmd === "inspect_project_detail") {
+        state.projectDetailCalls += 1;
+        const proj = state.workspace.projects.find(p => p.key === args.key) || garden;
+        const isGpui = proj.ui_variant === "gpui";
+        return {
+          project: structuredClone(proj),
+          inspected_at: Date.now(),
+          from_cache: !args.forceRefresh && state.projectDetailCalls > 1,
+          components: proj.parts.map(part => ({
+            id: `comp:${part.kind}`,
+            role: part.kind,
+            label: part.label,
+            relative_path: part.kind === "ui" && isGpui ? "UI_GPUI" : part.kind === "firmware" ? "Firmware" : part.kind === "ui" ? "UI" : "protocol",
+            absolute_path: part.path,
+            provider: part.provider || (part.kind === "firmware" ? "esp_idf_rust" : part.kind === "ui" ? (isGpui ? "gpui" : "tauri") : "rust"),
+            framework: part.framework || (part.kind === "firmware" ? "ESP-IDF Rust" : part.kind === "ui" ? (isGpui ? "GPUI (gpui-kit)" : "Tauri 2 + React") : "Rust Library"),
+            origin: part.origin || "declared_and_found",
+            available: part.available,
+            external: false,
+            version: part.version || "0.9.0-beta",
+            manifest_path: part.kind === "ui" && !isGpui ? "UI/package.json" : `${part.kind === "ui" ? "UI_GPUI" : part.kind === "firmware" ? "Firmware" : "protocol"}/Cargo.toml`,
+            build_system: part.kind === "ui" ? (isGpui ? "Cargo (Native GPUI)" : "Bun / Vite + Cargo") : "Cargo",
+            dependencies: part.kind === "ui" && isGpui ? ["gpui-kit", "pinora-protocol"] : ["pinora-protocol"],
+            commands: [],
+            issues: [],
+          })),
+          pinora_toml: proj.kind === "pinora" ? {
+            status: "valid",
+            relative_path: "pinora.toml",
+            schema_version: 1,
+            project_name: proj.name,
+            project_version: "0.9.0-beta",
+            declared_paths: { firmware: "Firmware", ui: isGpui ? "UI_GPUI" : "UI" },
+            ui_config: {},
+            firmware_config: {},
+            protocol_config: {},
+            extra_fields: [],
+            error: null,
+          } : null,
+          config_files: proj.kind === "pinora" ? [
+            {
+              id: "cfg:project-config",
+              name: ".pinora/project_config.json",
+              relative_path: ".pinora/project_config.json",
+              category: "manifest",
+              status: "valid",
+              summary: isGpui ? "schema v2 (v2_composable) · 3 declared component(s)" : "schema v1 (v1_legacy) · 2 declared component(s)",
+              error: null,
+              openable: true,
+            },
+            {
+              id: "cfg:pinora.toml",
+              name: "pinora.toml",
+              relative_path: "pinora.toml",
+              category: "manifest",
+              status: "valid",
+              summary: "schema v1 · 2 declared path(s)",
+              error: null,
+              openable: true,
+            },
+          ] : [],
+          commands: proj.kind === "pinora" ? [
+            {
+              id: "cli:build:ui",
+              name: isGpui ? "Build GPUI desktop app" : "Build Tauri desktop app",
+              command: "pinora build --ui",
+              category: "build",
+              component: "ui",
+              source_file: isGpui ? "UI_GPUI/Cargo.toml" : "UI/package.json",
+              writes_hardware: false,
+              runnable_via_cli: true,
+              cli_action: "build",
+              cli_target: "ui",
+              notes: null,
+            },
+            {
+              id: "just:flash",
+              name: "flash",
+              command: "just flash",
+              category: "hardware",
+              component: "firmware",
+              source_file: "justfile",
+              writes_hardware: true,
+              runnable_via_cli: false,
+              cli_action: null,
+              cli_target: null,
+              notes: "Flashes ESP32 hardware",
+            },
+          ] : [],
+          diagnostics: proj.kind === "pinora" ? [
+            {
+              id: "diag:sample-info",
+              severity: "info",
+              category: "compatibility",
+              title: isGpui ? "Composable GPUI providers-v1 active" : "Legacy schema v1 project metadata",
+              detail: "Inspected read-only without mutating manifests.",
+              path: ".pinora/project_config.json",
+            },
+          ] : [],
+          git: proj.has_git ? {
+            available: true,
+            status: "ready",
+            branch: "main",
+            head_sha: "abc1234567890abcdef1234567890abcdef12345",
+            head_short_sha: "abc1234",
+            head_subject: "feat(gpui): wire initial workspace layout",
+            head_date: "2026-12-06T12:00:00Z",
+            detached: false,
+            is_dirty: false,
+            staged: 0,
+            unstaged: 0,
+            untracked: 0,
+            upstream: "origin/main",
+            ahead: 0,
+            behind: 0,
+            remotes: [
+              {
+                name: "origin",
+                display_url: "https://github.com/example/garden_controller.git",
+                openable_https_url: "https://github.com/example/garden_controller",
+              },
+            ],
+            recent_commits: [
+              {
+                sha: "abc1234567890abcdef1234567890abcdef12345",
+                short_sha: "abc1234",
+                author: "Pinora Maintainer",
+                date: "2026-12-06T12:00:00Z",
+                subject: "feat(gpui): wire initial workspace layout",
+                parents: [],
+                refs: ["HEAD -> main"],
+                files_changed: 3,
+                insertions: 45,
+                deletions: 4,
+                remote_present: null,
+                html_url: null,
+              },
+            ],
+            error: null,
+          } : {
+            available: false,
+            status: "not_a_repo",
+            detached: false,
+            is_dirty: false,
+            staged: 0,
+            unstaged: 0,
+            untracked: 0,
+            ahead: 0,
+            behind: 0,
+            remotes: [],
+            recent_commits: [],
+            error: "Directory is not inside a Git repository.",
+          },
+          operations: [
+            { action: "build", target: null, label: "Build project", status: "available", reason: "Verified on installed CLI", command_preview: "pinora build", writes_hardware: false },
+            { action: "check", target: null, label: "Check project", status: "available", reason: "Verified on installed CLI", command_preview: "pinora check", writes_hardware: false },
+            { action: "build", target: "ui", label: "Build desktop UI", status: "available", reason: "Component target verified", command_preview: "pinora build --ui", writes_hardware: false },
+            { action: "doctor", target: null, label: "CLI Doctor", status: "available", reason: "Read-only inspection", command_preview: "pinora doctor", writes_hardware: false },
+            { action: "flash", target: null, label: "Flash firmware", status: "hardware_gated", reason: "Hardware operations are gated in Studio.", command_preview: "pinora flash --port <PORT>", writes_hardware: true },
+          ],
+          unknown_fields: [],
+        };
+      }
+      if (cmd === "get_project_creation_options") {
+        state.creationOptionsCalls += 1;
+        return {
+          cli_compatible: true,
+          cli_supports_composable: true,
+          cli_supports_legacy: true,
+          cli_version: "pinora 0.2.0-dev.1",
+          cli_status: "compatible",
+          cli_detail: "Synthetic compatible CLI 0.2.0-dev.1",
+          config_status: "valid",
+          active_profile: "default",
+          default_parent: null,
+          profiles: [
+            { name: "default", is_active: true, template: "classic_template", firmware: null, ui: null, protocol: null },
+            { name: "gpui_dev", is_active: false, template: null, firmware: "fw_esp", ui: "ui_gpui", protocol: "proto_rust" },
+          ],
+          sources: [
+            { name: "classic_template", kind: "git", provider: "legacy_template", location: "https://github.com/Adeun-Ilemobola/Pinora_Templat.git", reference: "main", commit: null, subdirectory: null },
+            { name: "fw_esp", kind: "local", provider: "esp_idf_rust", location: "C:/Dev/Pinora/Pinora_Templat/Firmware_Templates", reference: null, commit: null, subdirectory: null },
+            { name: "proto_rust", kind: "local", provider: "rust", location: "C:/Dev/Pinora/Pinora_Templat/protocol", reference: null, commit: null, subdirectory: null },
+            { name: "ui_gpui", kind: "local", provider: "gpui", location: "C:/Dev/Pinora/Pinora_Templat/UI_GPUI", reference: null, commit: null, subdirectory: null },
+            { name: "ui_tauri", kind: "local", provider: "tauri", location: "C:/Dev/Pinora/Pinora_Templat/UI", reference: null, commit: null, subdirectory: null },
+          ],
+          provider_rules: [
+            "Only one desktop UI provider (gpui or tauri) can be selected per project.",
+          ],
+        };
+      }
+      if (cmd === "preview_project_creation") {
+        const req = args.request || {};
+        const name = (req.name || "").trim();
+        const parent = (req.parent || "").trim();
+        const dest = parent && name ? `${parent}/${name}` : "";
+        const errors = [];
+        if (!name) errors.push("Project name is required.");
+        if (!parent) errors.push("Select an existing parent directory.");
+        const cmdArgs = ["create"];
+        if (name) cmdArgs.push(name);
+        if (parent) cmdArgs.push("--path", parent);
+        if (req.profile) cmdArgs.push("--profile", req.profile);
+        if (req.ui_source) cmdArgs.push("--ui", req.ui_source);
+        if (req.template_path) cmdArgs.push("--template", req.template_path);
+        if (req.git_ref) cmdArgs.push("--ref", req.git_ref);
+        return {
+          valid: errors.length === 0,
+          is_dry_run: false,
+          preview_note: "Expected plan computed from verified Pinora CLI rules (not a CLI dry run).",
+          project_name: name,
+          destination_path: dest,
+          destination_exists: false,
+          profile_used: req.profile || "default",
+          template_source: req.template_path ? `local (${req.template_path})` : "classic_template (legacy_template)",
+          git_ref: req.git_ref || null,
+          expected_components: [
+            { role: "firmware", provider: "esp_idf_rust", expected_path: "Firmware", source_name: "fw_esp", source_kind: "local", source_location: "C:/test" },
+            { role: "ui", provider: req.ui_source === "ui_gpui" ? "gpui" : "tauri", expected_path: req.ui_source === "ui_gpui" ? "UI_GPUI" : "UI", source_name: req.ui_source || "classic_template", source_kind: "local", source_location: "C:/test" },
+          ],
+          command_executable: "pinora",
+          command_args: cmdArgs,
+          command_preview: ["pinora", ...cmdArgs].join(" "),
+          prerequisites: ["Compatible Pinora CLI executable configured."],
+          warnings: [],
+          errors,
+        };
+      }
+      if (cmd === "open_project_subpath" || cmd === "open_project_remote_url") {
+        return;
+      }
       if (cmd === "stop_operation") {
         const op = state.runs.find(item => item.id === args.id);
         if (op) {
@@ -1623,11 +1908,16 @@ async function main() {
       assertions += 1;
     };
 
-    // 1. Zero idle polling verification (MOD-0006, 3.2s idle window).
+    // 1. Zero idle polling & zero eager project-detail/creation startup calls (MOD-0006 + Phase 08).
     const beforeIdle = await page.evaluate(() => ({
       listOps: __TEST.state.listOperationsCalls,
       loads: __TEST.state.loadWorkspaceCalls,
+      projDetail: __TEST.state.projectDetailCalls,
+      createOpts: __TEST.state.creationOptionsCalls,
     }));
+    assert.equal(beforeIdle.projDetail, 0, "Expected zero eager inspect_project_detail calls at startup");
+    assert.equal(beforeIdle.createOpts, 0, "Expected zero eager get_project_creation_options calls at startup");
+    assertions += 2;
     await page.waitForTimeout(3200);
     const afterIdle = await page.evaluate(() => ({
       listOps: __TEST.state.listOperationsCalls,
@@ -1667,7 +1957,16 @@ async function main() {
     await shot("portfolio-dark-1440");
     await assertFitsViewport();
 
-    // 3. Portfolio search, empty state, and grid/list views.
+    // 3. Portfolio search, Phase 08 filters (modern/GPUI/Tauri), empty state, and grid/list views.
+    await page.getByLabel("Filter project status").selectOption("gpui");
+    await page.getByRole("heading", { name: "garden_controller", exact: true }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "desk_light", exact: true }).count(), 0);
+    await page.getByLabel("Filter project status").selectOption("tauri");
+    await page.getByRole("heading", { name: "desk_light", exact: true }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "garden_controller", exact: true }).count(), 0);
+    await page.getByLabel("Filter project status").selectOption("all");
+    assertions += 2;
+
     await page
       .getByRole("textbox", { name: "Search projects" })
       .fill("nothing_here");
@@ -1681,7 +1980,7 @@ async function main() {
     await shot("portfolio-list-dark-1440");
     await page.getByRole("button", { name: "Grid view", exact: true }).click();
 
-    // 4. Project Workspace tabs (Architecture, Sources, Plan, Identity).
+    // 4. Project Workspace tabs (Architecture, Config & Commands, Repository, Sources, Plan, Identity & Diagnostics).
     await page.getByRole("button", { name: /^garden_controller C:/ }).click();
     await page
       .getByRole("heading", { name: "The parts. And the connections." })
@@ -1693,6 +1992,17 @@ async function main() {
       .waitFor();
     assertions += 1;
     await shot("architecture-dark-1440");
+
+    await page.getByRole("button", { name: "Config & Commands", exact: false }).click();
+    await page.getByRole("heading", { name: "Manifests & workspace files", exact: true }).waitFor();
+    await page.getByText("pinora build --ui", { exact: true }).waitFor();
+    assertions += 2;
+    await shot("project-config-dark-1440");
+
+    await page.getByRole("button", { name: "Repository", exact: true }).click();
+    await page.getByText("feat(gpui): wire initial workspace layout", { exact: true }).first().waitFor();
+    assertions += 1;
+    await shot("project-git-dark-1440");
 
     await page
       .getByRole("button", { name: "Source families", exact: false })
@@ -1726,21 +2036,22 @@ async function main() {
 
     // CLI-registered project must NOT show Studio catalog removal button.
     await page
-      .getByRole("button", { name: "Identity & origin", exact: false })
+      .getByRole("button", { name: "Identity & Diagnostics", exact: false })
       .click();
+    await page.getByText("Composable GPUI providers-v1 active", { exact: true }).waitFor();
     assert.equal(
       await page
         .getByRole("button", { name: "Remove from Studio catalog", exact: true })
         .count(),
       0
     );
-    assertions += 1;
+    assertions += 2;
 
     // 5. Studio catalog removal (forget_catalog): cancel preserves, confirm removes & persists.
     await page.getByRole("button", { name: /^Projects \d/ }).click();
     await page.getByRole("button", { name: /^sandbox_notes C:/ }).click();
     await page
-      .getByRole("button", { name: "Identity & origin", exact: false })
+      .getByRole("button", { name: "Identity & Diagnostics", exact: false })
       .click();
     await page
       .getByRole("button", { name: "Remove from Studio catalog", exact: true })
@@ -1918,6 +2229,11 @@ async function main() {
     await page
       .getByRole("textbox", { name: "Parent directory", exact: false })
       .fill("C:/test");
+    await page.getByRole("button", { name: /Composable providers/ }).click();
+    await page.getByLabel("Desktop UI source").selectOption("ui_gpui");
+    await page.getByText("CREATION PREVIEW · EXPECTED PLAN (NOT A CLI DRY RUN)", { exact: true }).waitFor();
+    await shot("create-preview-dark-1440");
+    assertions += 1;
     await page.getByRole("button", { name: /Local template/ }).click();
     await page
       .getByRole("button", { name: "Create project", exact: true })
@@ -2360,7 +2676,7 @@ async function main() {
       __TEST.persist();
     });
     await page.reload();
-    await page.getByText("Registry needs attention", { exact: true }).waitFor();
+    await page.getByText("Legacy CLI registry needs attention", { exact: true }).waitFor();
     await shot("registry-error");
     assertions += 1;
 

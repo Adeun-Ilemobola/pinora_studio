@@ -578,3 +578,18 @@
   background: var(--warning-bg);
   border-color: var(--warning);
 }
+
+.project-list .tile-top,
+.project-list footer {
+  grid-row: 1/4;
+}
+
+.project-list .tile-meta-row {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 5px 0 0;
+}
+
+.project-list .tile-parts {
+  grid-row: 3;
+}

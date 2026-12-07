@@ -251,6 +251,10 @@
   overflow-y: auto;
 }
 
+.create-dialog .form-fields {
+  gap: 11px;
+}
+
 .source-choice.three-col {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }

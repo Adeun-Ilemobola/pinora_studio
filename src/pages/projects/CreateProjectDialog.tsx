@@ -250,7 +250,7 @@ export function CreateProjectDialog({
     busy ||
     !ready ||
     cliBlocked ||
-    (preview !== null && !preview.valid);
+    Boolean(preview?.destination_exists);
 
   return (
     <StudioDialog
@@ -330,66 +330,50 @@ export function CreateProjectDialog({
         {error && <ErrorBox>{error}</ErrorBox>}
 
         {run && (
-          <div className="dialog-progress">
+          <section className="creation-run">
             <div className="between">
-              <strong>{run.message || run.label}</strong>
+              <strong>{run.label}</strong>
               <StatusBadge value={run.status} />
             </div>
             <RunProgress op={run} />
+            {!isActive(run) && <p>{run.message}</p>}
             <div className="actions">
               <button
                 type="button"
-                className="text-button"
+                className="btn small"
                 onClick={() => {
                   onOpenChange(false);
                   onRun(run.id);
                 }}
               >
-                Open activity log
+                Inspect output
                 <ArrowRight size={14} />
               </button>
-              {run.status === "succeeded" && (
-                <>
-                  <button
-                    type="button"
-                    className="btn small"
-                    onClick={resetForNextProject}
-                  >
-                    <RotateCcw size={14} />
-                    Create another project
-                  </button>
-                  <button
-                    type="button"
-                    className="btn primary small"
-                    onClick={() => void recoverDestination()}
-                  >
-                    Open project
-                  </button>
-                </>
+              {!isActive(run) && (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => void recoverDestination()}
+                >
+                  {run.status === "succeeded"
+                    ? "Open project"
+                    : "Open retained destination"}
+                </button>
               )}
-              {(run.status === "failed" || run.status === "cancelled") &&
-                parent &&
-                name && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={resetForNextProject}
-                    >
-                      <RotateCcw size={14} />
-                      Start over
-                    </button>
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={() => void recoverDestination()}
-                    >
-                      Open folder if created
-                    </button>
-                  </>
-                )}
+              {!isActive(run) && (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={resetForNextProject}
+                >
+                  <RotateCcw size={13} />
+                  {run.status === "succeeded"
+                    ? "Create another project"
+                    : "Start over"}
+                </button>
+              )}
             </div>
-          </div>
+          </section>
         )}
 
         <div className="dialog-footer">
@@ -398,7 +382,7 @@ export function CreateProjectDialog({
             className="btn"
             onClick={() => onOpenChange(false)}
           >
-            {active ? "Close dialog" : "Cancel"}
+            {active ? "Hide" : "Cancel"}
           </button>
           <button
             type="submit"
