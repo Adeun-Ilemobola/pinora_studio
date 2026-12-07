@@ -27,6 +27,47 @@
   font-weight: 300;
 }
 
+.settings-conflict {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 17px;
+  border: 1px solid color-mix(in srgb,var(--warning) 44%,transparent);
+  border-radius: 20px;
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.settings-conflict>svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.settings-conflict>div {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-conflict strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.settings-conflict p {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.settings-conflict .actions {
+  margin-top: 12px;
+}
+
+.settings-actions {
+  flex-wrap: wrap;
+}
+
 .version-badge {
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -148,6 +189,12 @@
 
 .cli-result p {
   font-size: 12px;
+  margin-top: 4px;
+}
+
+.cli-result .tiny {
+  display: block;
+  margin-top: 6px;
 }
 
 .tool-list>div {

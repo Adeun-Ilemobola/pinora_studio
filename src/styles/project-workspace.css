@@ -674,3 +674,27 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.catalog-removal {
+  margin-top: 12px;
+  padding: 22px 24px;
+  border-color: color-mix(in srgb,var(--error) 28%,var(--line));
+}
+
+.catalog-removal .between {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.catalog-removal h3 {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 450;
+}
+
+.catalog-removal p {
+  margin-top: 6px;
+  max-width: 560px;
+  font-size: 12.5px;
+}
