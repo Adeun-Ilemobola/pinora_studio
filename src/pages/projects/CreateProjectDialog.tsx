@@ -5,8 +5,9 @@ import {
   HardDrive,
   LoaderCircle,
   Plus,
+  RotateCcw,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ErrorBox,
   RunProgress,
@@ -15,7 +16,11 @@ import {
 } from "@/components/common";
 import { bridge } from "@/services/bridge";
 import { isActive, nameError } from "@/services/schemas";
-import { useOperations, useWorkspaceState } from "@/state";
+import {
+  shouldResetCreateDialog,
+  useOperations,
+  useWorkspaceState,
+} from "@/state";
 
 export interface CreateProjectDialogProps {
   open: boolean;
@@ -48,6 +53,30 @@ export function CreateProjectDialog({
   const destination = `${parent.replace(/[\\/]+$/, "")}${separator}${name || "project_name"}`;
   const effectiveTemplate =
     template || workspace?.store.settings.template_path || "";
+
+  const wasOpenRef = useRef(open);
+
+  const resetForNextProject = () => {
+    setRunId("");
+    setName("");
+    setError("");
+  };
+
+  useEffect(() => {
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+
+    if (
+      justOpened &&
+      shouldResetCreateDialog({
+        open,
+        hasTrackedRun: Boolean(runId),
+        isTrackedRunActive: active,
+      })
+    ) {
+      resetForNextProject();
+    }
+  }, [open, runId, active]);
 
   const pickDirectory = async (target: "parent" | "template") => {
     try {
@@ -263,6 +292,18 @@ export function CreateProjectDialog({
                   {run.status === "succeeded"
                     ? "Open project"
                     : "Open retained destination"}
+                </button>
+              )}
+              {!isActive(run) && (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={resetForNextProject}
+                >
+                  <RotateCcw size={13} />
+                  {run.status === "succeeded"
+                    ? "Create another project"
+                    : "Start over"}
                 </button>
               )}
             </div>
