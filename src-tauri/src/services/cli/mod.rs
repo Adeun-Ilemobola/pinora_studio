@@ -74,6 +74,13 @@ impl CliManager {
         }
     }
 
+    pub fn cached_snapshot(&self) -> Option<CliManagementSnapshot> {
+        self.snapshot_cache
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|c| c.snapshot.clone()))
+    }
+
     /// Inspects installed CLI executable, local CLI source, remote repository cache,
     /// command catalog, registries, versioned configuration, template providers, and
     /// cross-ecosystem compatibility diagnostics.

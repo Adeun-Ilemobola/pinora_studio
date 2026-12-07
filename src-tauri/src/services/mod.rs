@@ -7,6 +7,7 @@ pub mod process_tree;
 pub mod projects;
 pub mod registry;
 pub mod repositories;
+pub mod studio;
 pub mod template;
 pub mod tools;
 pub mod workspace;

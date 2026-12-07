@@ -7,11 +7,16 @@ pub mod project_models;
 pub mod repo_models;
 pub mod services;
 pub mod store;
+pub mod studio_models;
 pub mod template_models;
 
 use config::RuntimeCapabilities;
 use services::{
-    cli::CliManager, jobs::Jobs, projects::ProjectManager, repositories::RepositoryManager,
+    cli::CliManager,
+    jobs::Jobs,
+    projects::ProjectManager,
+    repositories::RepositoryManager,
+    studio::{migration::resolve_app_data_with_migration, StudioManager},
     template::TemplateManager,
 };
 use std::{path::PathBuf, sync::Arc};
@@ -25,6 +30,7 @@ pub struct Backend {
     pub template: Arc<TemplateManager>,
     pub cli: Arc<CliManager>,
     pub projects: Arc<ProjectManager>,
+    pub studio: Arc<StudioManager>,
     pub capabilities: RuntimeCapabilities,
 }
 
@@ -39,9 +45,14 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let home = std::env::var_os("PINORA_STUDIO_HOME")
-                .map(PathBuf::from)
-                .unwrap_or(app.path().app_data_dir()?);
+            let env_override = std::env::var_os("PINORA_STUDIO_HOME")
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from);
+            let has_override = env_override.is_some();
+            let default_dir = app.path().app_data_dir()?;
+            let (home, migration_report) =
+                resolve_app_data_with_migration(default_dir, env_override);
+            let log_dir = app.path().app_log_dir().ok();
             app.manage(Backend {
                 store: Arc::new(Store::new(home.join("studio.json"))),
                 jobs: Arc::new(Jobs::default()),
@@ -49,6 +60,7 @@ pub fn run() {
                 template: Arc::new(TemplateManager::default()),
                 cli: Arc::new(CliManager::default()),
                 projects: Arc::new(ProjectManager::default()),
+                studio: Arc::new(StudioManager::new(log_dir, has_override, migration_report)),
                 capabilities: RuntimeCapabilities::current(),
             });
             Ok(())
@@ -86,6 +98,10 @@ pub fn run() {
             commands::projects::preview_project_creation,
             commands::projects::open_project_subpath,
             commands::projects::open_project_remote_url,
+            commands::studio::inspect_studio_info,
+            commands::studio::preview_diagnostic_report,
+            commands::studio::export_diagnostic_report,
+            commands::studio::open_studio_path,
         ])
         .build(tauri::generate_context!())
         .expect("Could not initialize Pinora Studio")

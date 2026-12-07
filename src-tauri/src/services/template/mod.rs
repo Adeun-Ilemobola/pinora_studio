@@ -56,6 +56,13 @@ impl TemplateManager {
         }
     }
 
+    pub fn cached_snapshot(&self) -> Option<TemplateWorkspaceSnapshot> {
+        self.cache
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|c| c.snapshot.clone()))
+    }
+
     /// Inspects the configured or safely discovered Pinora Template workspace.
     /// Reuses Phase 05 `RepositoryManager` for repository state & local path resolution,
     /// avoiding unnecessary GitHub requests (`include_remote = false` by default unless
