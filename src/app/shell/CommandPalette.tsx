@@ -4,6 +4,7 @@ import {
   FolderOpen,
   Folders,
   GitBranch,
+  Info,
   Layers,
   Plus,
   Search,
@@ -90,6 +91,11 @@ export function CommandPalette({
       label: "Pinora CLI management",
       icon: Terminal,
       run: () => onNavigate("cli"),
+    },
+    {
+      label: "Studio & diagnostics",
+      icon: Info,
+      run: () => onNavigate("studio"),
     },
     {
       label: "Settings & tools",

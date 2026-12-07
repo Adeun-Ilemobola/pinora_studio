@@ -3,6 +3,7 @@ import {
   Activity,
   Folders,
   GitBranch,
+  Info,
   Layers,
   Settings2,
   Star,
@@ -18,6 +19,7 @@ export type StudioRoute =
   | "repository"
   | "template"
   | "cli"
+  | "studio"
   | "settings"
   | "group";
 
@@ -86,6 +88,14 @@ export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
     icon: Terminal,
     shortcutKey: "6",
     shortcutHint: "Ctrl+6",
+  },
+  {
+    route: "studio",
+    label: "Studio",
+    breadcrumb: "Studio & Diagnostics",
+    icon: Info,
+    shortcutKey: "7",
+    shortcutHint: "Ctrl+7",
   },
 ];
 

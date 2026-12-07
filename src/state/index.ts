@@ -15,6 +15,11 @@ export {
   useRepositories,
   type RepositoriesContextValue,
 } from "./RepositoriesContext";
+export {
+  StudioInfoProvider,
+  useStudioInfo,
+  type StudioInfoContextValue,
+} from "./StudioInfoContext";
 export { StudioProviders } from "./StudioProviders";
 export {
   TemplateProvider,

@@ -3,6 +3,7 @@ import { useTheme } from "@/theme/useTheme";
 import { CliProvider } from "./CliContext";
 import { OperationsProvider } from "./OperationsContext";
 import { RepositoriesProvider } from "./RepositoriesContext";
+import { StudioInfoProvider } from "./StudioInfoContext";
 import { TemplateProvider } from "./TemplateContext";
 import { useWorkspaceState, WorkspaceProvider } from "./WorkspaceContext";
 
@@ -19,7 +20,9 @@ export function StudioProviders({ children }: { children: ReactNode }) {
       <OperationsProvider>
         <RepositoriesProvider>
           <TemplateProvider>
-            <CliProvider>{children}</CliProvider>
+            <CliProvider>
+              <StudioInfoProvider>{children}</StudioInfoProvider>
+            </CliProvider>
           </TemplateProvider>
         </RepositoriesProvider>
       </OperationsProvider>

@@ -1,0 +1,453 @@
+/* ------------------------------------------------------------------
+   Studio Self-Management & Diagnostics Workspace
+   ------------------------------------------------------------------ */
+
+.studio-info-page {
+  max-width: 1180px;
+}
+
+.studio-info-page .page-heading {
+  flex-wrap: wrap;
+  gap: 14px 20px;
+}
+
+.studio-info-page .page-heading > div:first-child {
+  flex: 1 1 320px;
+  min-width: 240px;
+}
+
+.studio-info-page .page-heading .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.studio-info-page .workspace-tabs {
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-bottom: 16px;
+}
+
+.studio-stack,
+.studio-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.studio-identity-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.studio-summary-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.studio-card,
+.studio-panel {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.studio-card-head,
+.studio-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-card-head h2,
+.studio-panel-head h2,
+.studio-card-head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.studio-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.studio-card-lead {
+  margin: 0;
+  font-size: 0.87rem;
+  line-height: 1.45;
+}
+
+.studio-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.studio-kv-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.studio-kv-list > div:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.studio-kv-list dt {
+  font-size: 0.82rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.studio-kv-list dd {
+  margin: 0;
+  font-size: 0.86rem;
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-kv-wide > div {
+  align-items: center;
+}
+
+.studio-inline-meta {
+  display: block;
+  font-size: 0.78rem;
+  margin-top: 2px;
+}
+
+.studio-card-footer,
+.studio-action-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.studio-compact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.studio-compact-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+  min-width: 0;
+}
+
+.studio-compact-row p {
+  margin: 3px 0 0;
+  font-size: 0.83rem;
+  line-height: 1.4;
+}
+
+.studio-diag-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.studio-diag-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.studio-inline-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+
+.studio-clean-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+  color: var(--ok, var(--ink));
+  font-size: 0.86rem;
+}
+
+.studio-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.studio-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+  min-width: 0;
+}
+
+.studio-meta-item strong {
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-meta-label {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.studio-version-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.studio-version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+}
+
+.studio-version-row p {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+}
+
+.studio-version-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-commit-compare {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.studio-health-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.studio-health-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+  min-width: 0;
+}
+
+.studio-health-summary {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.studio-health-detail {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.studio-badge-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.studio-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.studio-callout.warn {
+  border-color: var(--warn-line, var(--line-strong));
+  background: var(--warn-bg, var(--raise));
+}
+
+.studio-cache-box {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.studio-cache-box h3 {
+  margin: 0 0 6px;
+  font-size: 0.86rem;
+}
+
+.studio-cache-box ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+}
+
+.studio-export-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.studio-format-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.studio-redaction-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+}
+
+.studio-redaction-col h3 {
+  margin: 0 0 6px;
+  font-size: 0.86rem;
+}
+
+.studio-redaction-col ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+}
+
+.studio-preview-wrap {
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line);
+  background: var(--raise);
+  overflow: hidden;
+}
+
+.studio-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.studio-preview-code {
+  margin: 0;
+  padding: 12px 14px;
+  max-height: 360px;
+  overflow: auto;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.79rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.route-fallback {
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 1024px) {
+  .studio-identity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .studio-summary-split,
+  .studio-redaction-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-kv-list > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .studio-kv-list dd {
+    text-align: left;
+  }
+}

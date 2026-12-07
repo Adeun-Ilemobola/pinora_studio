@@ -12,6 +12,7 @@ import { ProjectWorkspacePage } from "@/pages/projects/workspace/ProjectWorkspac
 import { RepositoriesPage } from "@/pages/repositories/RepositoriesPage";
 import { RepositoryDetailPage } from "@/pages/repositories/RepositoryDetailPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
+import { StudioPage } from "@/pages/studio/StudioPage";
 import { TemplatePage } from "@/pages/template/TemplatePage";
 import { bridge } from "@/services/bridge";
 import { useRepositories, useRunnerStatus, useWorkspaceState } from "@/state";
@@ -196,6 +197,11 @@ export function AppShell() {
 
           {route === "settings" ? (
             <SettingsPage />
+          ) : route === "studio" ? (
+            <StudioPage
+              onNavigate={navigate}
+              onOpenRepository={openRepository}
+            />
           ) : route === "cli" ? (
             <CliPage
               onConfigureExecutable={() => navigate("settings")}
