@@ -1,19 +1,19 @@
 # Pinora Studio — Current Architecture Overview
 
-Last verified: 2026-12-06 (Phase 02 Complete)  
+Last verified: 2026-12-06 (Phase 03 Complete)  
 Active branch: `feature/studio-modernization`  
-Backend modernization completed (`0f25b4d`..`22eee65`); frontend modernization scheduled for Phase 03 ([Phase 01 Backend & Frontend Plans](phases/phase-01-architecture-assessment/BACKEND_AND_FRONTEND_PLANS.md)).
+Backend modernization completed in Phase 02 (`0f25b4d`..`22eee65`); frontend modernization completed in Phase 03 (`9dd503a`..`fe86911`).
 
 ## 1. High-Level System Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Frontend["React 19 + TypeScript + Vite (src/)"]
-        App["App.tsx (Shell, State Routing, Command Dialog)"]
-        Hook["lib/use-workspace.ts (WorkspaceController, Event Sub + 850ms Poll)"]
-        Bridge["lib/bridge.ts + lib/workspace.ts (Tauri IPC + Zod Schemas)"]
-        Views["components/studio/* (Portfolio, ProjectWorkspace, Activity, Settings, CreateProject)"]
-        CSS["App.css (3,524 lines / 3,045 non-empty, hand-written tokens + styles)"]
+    subgraph Frontend["React 19 + TypeScript + Vite (src/) — Modernized in Phase 03"]
+        Shell["app/{App,navigation,shell} (StudioRoute Registry, Shortcuts, Sidebar, Topbar, CommandPalette)"]
+        State["state/{Workspace,Operations,RunnerStatus}Context (Event-Driven, Active-Only Fallback, Focus Fingerprint)"]
+        Services["services/{bridge,schemas,version} (Typed Tauri IPC, Zod Schemas, StudioCommandError)"]
+        Pages["pages/{projects,activity,settings} + components/common (Decomposed Feature Modules)"]
+        Styles["styles/{index,tokens,...} (12 Modular Pure-CSS Files)"]
     end
 
     subgraph Backend["Tauri 2 + Rust (src-tauri/src/) — Modernized in Phase 02"]
@@ -33,11 +33,11 @@ flowchart LR
         Projects["Generated Pinora Projects / Local Folders"]
     end
 
-    Views --> Hook
-    App --> Views
-    App --> Hook
-    Hook --> Bridge
-    Bridge <-->|"Tauri IPC + Typed Events"| Cmd
+    Pages --> State
+    Shell --> Pages
+    Shell --> State
+    State --> Services
+    Services <-->|"Tauri IPC + Typed Events"| Cmd
     Lib --> Cmd
     Cmd --> Svc
     Svc --> Store
@@ -70,28 +70,25 @@ flowchart LR
 | `services/tools.rs` | 407 | Portable CLI discovery (`settings` → `PINORA_CLI_PATH` → `PATH` → Cargo bin), separate discovery vs contract evaluation (detects legacy CLI), normalized external VS Code / File Explorer launching | Extend with allowlisted GitHub URL opener in Phase 05 & deeper CLI inspection in Phase 07 |
 | `tests.rs` + `tests/process_runner.rs` | 606 + 229 | 15 fast Rust unit/contract tests + 3 portable Windows worker integration tests (`CARGO_BIN_EXE_pinora_studio`, temp-dir `Drop` cleanup) | Clean template for Phase 05–09 service tests |
 
-## 3. React/TypeScript Frontend (`src/`)
+## 3. React/TypeScript Frontend (`src/` — Post-Phase 03)
 
-| File | Lines | Max Line Len | Responsibility | Current Gaps / Phase 01 & 03 Targets |
-| --- | ---: | ---: | --- | --- |
-| `main.tsx` | 4 | 121 | React root mount | Clean |
-| `App.tsx` | 103 | 750 | Shell layout, local-state routing (`Page`), theme class sync, `Ctrl+K` command palette | State-based routing with no dedicated navigation module; heavily compressed single-line JSX |
-| `lib/workspace.ts` | 156 | 131 | Zod schemas, domain types, name validation, progress/duration/status helpers | Cleanest frontend module; keep and extend |
-| `lib/bridge.ts` | 94 | 159 | Typed Tauri `invoke` + dialog + clipboard wrapper | Good boundary; `forget_catalog` exposed here but unused in UI |
-| `lib/use-workspace.ts` | 125 | 130 | Long-lived workspace state, Tauri event listener lifecycle, 850ms polling fallback | Always-on 850ms `setInterval` polls `list_operations` even when no job is running (triggers backend disk read of `studio.json` every 850ms!) |
-| `lib/version.ts` | 2 | 45 | Re-exports `version` from `package.json` | Expand in Phase 09 with build/repo metadata |
-| `components/studio/Portfolio.tsx` | 94 | 1,217 | Project list/grid, search/filter/sort, summary strip, aside notes | Compressed multi-element single lines; mixed summary/list/card markup |
-| `components/studio/ProjectWorkspace.tsx` | 148 | 1,368 | 4-tab project view (Architecture, Source families, Project plan, Identity & origin) + workflows | Largest TSX file (15.5 KB); 4 views stuffed into one component with 1,368-char lines |
-| `components/studio/CreateProject.tsx` | 104 | 632 | Modal dialog for remote/local project scaffolding + live run status | Compressed JSX; resets cleanly? (verify in Phase 04) |
-| `components/studio/Activity.tsx` | 49 | 2,025 | Run list, operation inspector, log filter/follow, stop/export, bottom `ActivityDock` | Extremely compressed lines (2,025 chars); `navigator.userAgent.includes("Windows")` platform check |
-| `components/studio/Settings.tsx` | 84 | 2,109 | Preferences form, theme selector, toolchain diagnostics, store path display | Compressed 2,109-char line; `draft` state not synced if external settings change |
-| `components/studio/Primitives.tsx` | 67 | 435 | Shared badges/pills/tiles/error/copy/progress controls | Clean concept, compressed formatting |
-| `components/studio/StudioDialog.tsx` | 20 | 513 | Radix Dialog wrapper | Thin and clean |
-| `App.css` | 3,524 (3,045 non-empty) | 237 | Entire application design system, tokens, layout, responsive rules | 62 KB monolith with 13 well-bounded sections and almost zero dead classes; does not use Tailwind despite `@tailwindcss/vite` being active in `vite.config.ts` |
-| `components/ui/*` (15 files), `theme-provider.tsx`, `lib/utils.ts`, `assets/react.svg` | ~1,200 | — | Legacy shadcn/ui components from pre-Nov-5 app | **0 active imports** in the running Studio app; drags ~12 unused npm dependencies into `package.json` |
+All 43 TypeScript/TSX modules are cleanly formatted (max line length **153 chars**, down from 2,109 chars), legacy shadcn/ui dead code and 18 unused npm packages are removed, and styling is split into 12 pure-CSS files under `src/styles/`.
+
+| Module Group | Files | Responsibility | Integration Readiness (Phases 05–09) |
+| --- | ---: | --- | --- |
+| `src/main.tsx`, `src/app/App.tsx` | 2 | React root mount + `StudioProviders` / `AppShell` composition | Stable |
+| `src/app/navigation/` (`routes.ts`, `useShortcuts.ts`) | 2 | Centralized typed `StudioRoute` registry, breadcrumbs, `Ctrl+K` / `Ctrl+1..3` / `Ctrl+,` shortcuts | Add future routes (`repositories`, `template`, `cli`, `studio-info`) in one registry |
+| `src/app/shell/` (`AppShell`, `Sidebar`, `Topbar`, `CommandPalette`) | 4 | Application layout chrome, collection switcher, notices, searchable command modal | Renders primary nav automatically from `PRIMARY_NAV_ITEMS` |
+| `src/state/` (`StudioProviders`, `WorkspaceContext`, `OperationsContext`, `syncHelpers`, `index`) | 5 | Event-driven state layer; zero idle polling; active-only 2.5s reconciliation; debounced focus `workspace_fingerprint`; `RunnerStatusContext` render isolation; pure testable sync helpers | Add domain hooks/contexts cleanly alongside existing providers |
+| `src/services/` (`bridge.ts`, `schemas.ts`, `version.ts`) | 3 | Typed Tauri `invoke` wrapper (`parseBridgeError`), Zod schemas, `executableDialogOptions(platform)`, version authority | Extend with domain service wrappers (`repositories.ts`, `template.ts`, `cli.ts`) in Phases 05–09 |
+| `src/components/common/` (9 components + barrel) | 10 | `StatusBadge`, `CountPill`, `StatTile`, `ErrorBox`, `CopyPath`, `RunProgress`, `StudioDialog`, `EmptyState`, `PageHeader` | Shared across all existing and future views |
+| `src/pages/projects/` (6 files) & `workspace/` (6 files) | 12 | `PortfolioPage` (`Toolbar`, `ProjectCard`, `Aside`, `WorkbenchDrawing`), `CreateProjectDialog` (`MOD-0012` fixed), `ProjectWorkspacePage` (`ArchitectureTab`, `WorkflowPanel`, `SourcesTab`, `PlanTab`, `IdentityTab` with confirmed Studio catalog removal) | Cleanly extensible for Phase 08 project management features |
+| `src/pages/activity/` (`ActivityPage`, `ActivityDock`) | 2 | Operation history, log stream filter/follow, capability-gated tree stop (`MOD-0011`), log export, persistent bottom dock | Stable |
+| `src/pages/settings/` (`SettingsPage`) | 1 | Draft-synchronized preferences with external merge/conflict banner (`MOD-0008`), `Reset`, platform-aware CLI browser, `cli_source`/`outdated_cli` diagnostics | Extensible for repo/template configuration paths in Phases 05–06 |
+| `src/theme/useTheme.ts` + `src/styles/` (12 CSS files) | 13 | Dark/light/system theme sync + modular pure CSS (`tokens.css` preserving stone/charcoal + sage palette, `base`, `controls`, `shell`, `headings`, `portfolio`, `project-workspace`, `activity`, `settings`, `dialogs`, `responsive`) | Add page stylesheets cleanly to `src/styles/index.css` |
 
 ## 4. Ecosystem Expansion Target (Phases 05–09 Preview)
 
-To evolve Studio into the centralized Pinora development platform while keeping the codebase readable and maintainable:
-- **Backend (Phase 02 + 05–09):** Introduce typed error enums and modular service domains (`config`, `workspace`, `projects`, `jobs`, `tools`, `git`, `github`, `template`, `cli`, `studio_info`) keeping Tauri command wrappers thin.
-- **Frontend (Phase 03 + 05–09):** Adopt the clear domain/page/component separation seen in `Pinora_Templat/UI_GPUI/src/` (`app/`, `pages/`, `components/`, `services/`, `state/`, `theme/`) adapted idiomatically to React + TypeScript, adding dedicated views for **Repositories**, **Template**, **CLI**, **Projects**, **Activity**, **Settings**, and **About / Studio Info**.
+With both backend (Phase 02) and frontend (Phase 03) modernized and ready for Phase 04 stabilization:
+- **Backend (Phases 05–09):** Add domain service modules (`git`, `github`, `template`, `cli`, `studio_info`) under `src-tauri/src/services/` and thin async command handlers under `src-tauri/src/commands/`, reusing `StudioError` and `Store`.
+- **Frontend (Phases 05–09):** Register new views (**Repositories**, **Template**, **CLI**, **About / Studio Info**) in `src/app/navigation/routes.ts`, add page modules under `src/pages/`, and reuse `src/components/common/` and `src/styles/tokens.css`.

@@ -1,7 +1,7 @@
 # Pinora Studio Modernization — Architecture Decisions
 
-Last updated: 2026-12-06 (Phase 00)  
-Git base commit: `94631d5991f55f411e51d29b274c9e94d03ae3f0` (with pre-existing uncommitted working-tree state preserved)
+Last updated: 2026-12-06 (Phase 03 Complete)  
+Active branch: `feature/studio-modernization` (baseline `94631d5991f55f411e51d29b274c9e94d03ae3f0` preserved)
 
 ## Retained Decisions from Historical Audit (`audit/documentation/DECISIONS.md`)
 
@@ -91,3 +91,13 @@ The following architectural decisions from the 2026-11-05 audit were verified ag
 - **Date:** 2026-12-06 (Phase 02)
 - **Context:** Historical `src-tauri/src/tests.rs` hardcoded `../test/build/native/debug/pinora_studio.exe`, causing plain `cargo test` to fail unless a specific target dir was pre-built.
 - **Decision:** Move process-supervision integration tests into `src-tauri/tests/process_runner.rs` using `env!("CARGO_BIN_EXE_pinora_studio")` and `Jobs::with_worker_path(...)`, and place test scratch directories in `std::env::temp_dir()` with automatic `Drop` cleanup so `cargo test` works cleanly from any target directory with zero repository debris.
+
+### M-0014 — Separated React Contexts (`WorkspaceContext`, `OperationsContext`, `RunnerStatusContext`)
+- **Date:** 2026-12-06 (Phase 03)
+- **Context:** The legacy `useWorkspace()` hook coupled workspace metadata, settings, operation run logs, and an unconditional 850ms polling timer inside one prop-drilled controller, causing unrelated UI views (`AppShell`, `Sidebar`, `SettingsPage`) to re-render continuously.
+- **Decision:** Split frontend state into `WorkspaceContext` (workspace projects/store, `capabilities`, notices, `studio-workspace-changed`, debounced focus `workspace_fingerprint`), `OperationsContext` (run history, typed `studio-operation-updated`, active-only 2.5s safety reconciliation), and a fine-grained `RunnerStatusContext` (`ready`/`starting`/`busy`) without introducing Redux/Zustand. Extract pure reconciliation logic into `src/state/syncHelpers.ts` for fast unit testing.
+
+### M-0015 — Confirmed Non-Destructive Studio Catalog Removal (`IdentityTab`)
+- **Date:** 2026-12-06 (Phase 03)
+- **Context:** `forget_catalog` existed on the backend (`MOD-0008`), allowing removal of Studio-only catalog entries (`!project.registered`), but had no UI trigger.
+- **Decision:** Expose `"Remove from Studio catalog"` exclusively in `IdentityTab` when `!project.registered`, requiring explicit two-step confirmation (`Remove from Studio catalog` → `Confirm removal`) and clearly stating that files on disk and the Pinora CLI registry are never deleted or modified.
