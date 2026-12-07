@@ -3,11 +3,12 @@ import { useCallback, useMemo, useState } from "react";
 import { resolveBreadcrumb, type StudioRoute } from "@/app/navigation/routes";
 import { useShortcuts } from "@/app/navigation/useShortcuts";
 import { ErrorBox } from "@/components/common";
-import { Activity, ActivityDock } from "@/components/studio/Activity";
-import { CreateProject } from "@/components/studio/CreateProject";
-import { Portfolio } from "@/components/studio/Portfolio";
-import { ProjectWorkspace } from "@/components/studio/ProjectWorkspace";
-import { Settings } from "@/components/studio/Settings";
+import { ActivityDock } from "@/pages/activity/ActivityDock";
+import { ActivityPage } from "@/pages/activity/ActivityPage";
+import { CreateProjectDialog } from "@/pages/projects/CreateProjectDialog";
+import { PortfolioPage } from "@/pages/projects/PortfolioPage";
+import { ProjectWorkspacePage } from "@/pages/projects/workspace/ProjectWorkspacePage";
+import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { useWorkspace } from "@/lib/use-workspace";
 import { bridge } from "@/services/bridge";
 import { isActive } from "@/services/schemas";
@@ -140,15 +141,15 @@ export function AppShell() {
           )}
 
           {route === "settings" ? (
-            <Settings controller={controller} />
+            <SettingsPage controller={controller} />
           ) : route === "activity" ? (
-            <Activity
+            <ActivityPage
               controller={controller}
               selected={selectedRunId}
               onSelect={setSelectedRunId}
             />
           ) : route === "project" && currentProject ? (
-            <ProjectWorkspace
+            <ProjectWorkspacePage
               key={currentProject.key}
               project={currentProject}
               controller={controller}
@@ -156,7 +157,7 @@ export function AppShell() {
               onRun={openRun}
             />
           ) : (
-            <Portfolio
+            <PortfolioPage
               controller={controller}
               onProject={openProject}
               onCreate={() => setCreateOpen(true)}
@@ -168,12 +169,12 @@ export function AppShell() {
         </main>
 
         <ActivityDock
-          op={activeRun ?? controller.runs[0]}
+          operation={activeRun ?? controller.runs[0]}
           onClick={() => navigate("activity")}
         />
       </div>
 
-      <CreateProject
+      <CreateProjectDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         controller={controller}

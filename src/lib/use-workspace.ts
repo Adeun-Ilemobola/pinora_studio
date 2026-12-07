@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { bridge } from "./bridge";
+import { bridge } from "@/services/bridge";
 import {
   OperationEventPayloadSchema,
   isActive,
@@ -9,8 +9,8 @@ import {
   type Metadata,
   type Operation,
   type Settings,
-  type Workspace
-} from "./workspace";
+  type Workspace,
+} from "@/services/schemas";
 export function useWorkspace() {
   const [workspace, setWorkspace] = useState<Workspace>();
   const [runs, setRuns] = useState<Operation[]>([]);
