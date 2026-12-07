@@ -8,6 +8,7 @@ import {
   StatTile,
 } from "@/components/common";
 import { emptyMetadata, type Project } from "@/services/schemas";
+import { matchesPortfolioFilter } from "@/services/projects";
 import { useOperations, useWorkspaceState } from "@/state";
 import { PortfolioAside } from "./PortfolioAside";
 import {
@@ -64,13 +65,10 @@ export function PortfolioPage({
     return scopedProjects
       .filter(project => {
         const meta = metadata[project.key] ?? emptyMetadata();
-        const matchesFilter =
-          filter === "all" ||
-          (filter === "attention"
-            ? project.status !== "ready"
-            : project.kind === filter);
+        const matchesFilter = matchesPortfolioFilter(project, filter);
+        const providers = Object.values(project.component_providers ?? {}).join(" ");
         const searchable =
-          `${project.name} ${project.root} ${meta.tags.join(" ")} ${meta.group}`.toLowerCase();
+          `${project.name} ${project.root} ${project.ui_variant ?? ""} ${providers} ${meta.tags.join(" ")} ${meta.group}`.toLowerCase();
         return matchesFilter && searchable.includes(query);
       })
       .sort((a, b) => {
@@ -87,12 +85,17 @@ export function PortfolioPage({
   const pinoraCount = scopedProjects.filter(
     project => project.kind === "pinora"
   ).length;
-  const folderCount = scopedProjects.length - pinoraCount;
+  const modernCount = scopedProjects.filter(
+    project => project.schema_version === 2 || project.metadata_format === "v2_composable"
+  ).length;
+  const gpuiCount = scopedProjects.filter(
+    project => project.ui_variant === "gpui" || project.ui_variant === "multi"
+  ).length;
   const favoriteCount = scopedProjects.filter(
     project => metadata[project.key]?.favorite
   ).length;
   const readyCount = scopedProjects.filter(
-    project => project.status === "ready"
+    project => project.status === "ready" && (project.diagnostic_count ?? 0) === 0
   ).length;
   const attentionCount = scopedProjects.length - readyCount;
 
@@ -154,8 +157,15 @@ export function PortfolioPage({
 
       {workspace?.registry_error && (
         <ErrorBox retry={() => void refresh()}>
-          <strong>Registry needs attention</strong>
+          <strong>Legacy CLI registry needs attention</strong>
           <p>{workspace.registry_error}</p>
+        </ErrorBox>
+      )}
+
+      {workspace?.modern_registry_error && (
+        <ErrorBox retry={() => void refresh()}>
+          <strong>Modern project index (projects.json) needs attention</strong>
+          <p>{workspace.modern_registry_error}</p>
         </ErrorBox>
       )}
 
@@ -171,10 +181,8 @@ export function PortfolioPage({
             >
               <div className="count-pills">
                 <CountPill value={pinoraCount} label="Pinora" />
-                <CountPill
-                  value={folderCount}
-                  label={folderCount === 1 ? "Local folder" : "Local folders"}
-                />
+                <CountPill value={modernCount} label="Schema v2" />
+                <CountPill value={gpuiCount} label="GPUI" />
                 <CountPill
                   value={favoriteCount}
                   label={favoriteCount === 1 ? "Favorite" : "Favorites"}

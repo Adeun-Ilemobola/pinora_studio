@@ -541,3 +541,40 @@
   border-radius: 28px;
   animation: pulse 1.5s ease infinite;
 }
+
+/* Phase 08 — Modernized portfolio metadata chips */
+.tile-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 22px 10px;
+}
+
+.tile-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--alt);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 9px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-meta-chip.git-chip {
+  font-family: var(--mono);
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--tint-line);
+}
+
+.tile-meta-chip.warn-chip {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: var(--warning);
+}

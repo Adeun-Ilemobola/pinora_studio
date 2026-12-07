@@ -78,6 +78,11 @@ export const PartSchema = z.object({
   path: z.string(),
   available: z.boolean(),
   evidence: z.string(),
+  provider: z.string().nullish(),
+  framework: z.string().nullish(),
+  origin: z.string().optional(),
+  version: z.string().nullish(),
+  external: z.boolean().optional(),
 });
 export type ProjectPart = z.infer<typeof PartSchema>;
 
@@ -104,6 +109,20 @@ export const ProjectSchema = z.object({
   sources: z.array(SourceFamilySchema),
   provenance: z.record(z.string(), z.unknown()).nullable(),
   app_version: z.string().nullable(),
+  schema_version: z.number().int().nullish(),
+  metadata_format: z.string().optional(),
+  registry_sources: z.array(z.string()).optional(),
+  registry_conflict: z.string().nullish(),
+  ui_variant: z.string().optional(),
+  workflow_engine: z.string().nullish(),
+  profile: z.string().nullish(),
+  project_version: z.string().nullish(),
+  has_git: z.boolean().optional(),
+  git_branch: z.string().nullish(),
+  has_pinora_toml: z.boolean().optional(),
+  component_providers: z.record(z.string(), z.string()).optional(),
+  compatibility: z.string().optional(),
+  diagnostic_count: z.number().int().nonnegative().optional(),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 
@@ -111,6 +130,11 @@ export const WorkspaceSchema = z.object({
   projects: z.array(ProjectSchema),
   registry_path: z.string(),
   registry_error: z.string().nullable(),
+  modern_registry_path: z.string().optional(),
+  modern_registry_error: z.string().nullish(),
+  modern_registry_count: z.number().int().nonnegative().optional(),
+  legacy_registry_count: z.number().int().nonnegative().optional(),
+  unresolved_legacy_count: z.number().int().nonnegative().optional(),
   store_path: z.string(),
   store: z.object({
     schema_version: z.literal(1),
@@ -195,6 +219,7 @@ export const DEFAULT_CAPABILITIES: RuntimeCapabilities = {
 
 export const WorkspaceFingerprintSchema = z.object({
   registry_stamp: z.string(),
+  modern_registry_stamp: z.string().optional(),
   store_stamp: z.string(),
 });
 export type WorkspaceFingerprint = z.infer<typeof WorkspaceFingerprintSchema>;
@@ -218,6 +243,11 @@ export type JobRequest = {
   parent?: string;
   template?: string;
   reference?: string;
+  profile?: string;
+  firmware_source?: string;
+  ui_source?: string;
+  protocol_source?: string;
+  target?: string;
 };
 
 export function nameError(name: string): string | null {

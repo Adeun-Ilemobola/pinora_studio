@@ -104,6 +104,7 @@ export function hasFingerprintChanged(
   }
   return (
     previous.registry_stamp !== next.registry_stamp ||
+    (previous.modern_registry_stamp ?? "") !== (next.modern_registry_stamp ?? "") ||
     previous.store_stamp !== next.store_stamp
   );
 }

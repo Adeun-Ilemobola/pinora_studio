@@ -1,5 +1,18 @@
-import { ArrowRight, Boxes, CircuitBoard, FolderOpen, Star } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Boxes,
+  CircuitBoard,
+  FolderOpen,
+  GitBranch,
+  Star,
+} from "lucide-react";
 import { StatusBadge } from "@/components/common";
+import {
+  metadataFormatLabel,
+  registryProvenanceLabel,
+  uiVariantLabel,
+} from "@/services/projects";
 import type { Metadata, Operation, Project } from "@/services/schemas";
 
 export interface ProjectCardProps {
@@ -18,6 +31,12 @@ export function ProjectCard({
   onToggleFavorite,
 }: ProjectCardProps) {
   const isPinora = project.kind === "pinora";
+  const schemaLabel = metadataFormatLabel(project);
+  const uiLabel =
+    project.ui_variant && project.ui_variant !== "none"
+      ? uiVariantLabel(project.ui_variant)
+      : null;
+  const diagCount = project.diagnostic_count ?? 0;
 
   return (
     <article
@@ -32,7 +51,9 @@ export function ProjectCard({
           )}
         </span>
         <span className="tile-type">
-          {isPinora ? "PINORA / ESP32" : "LOCAL / FOLDER"}
+          {isPinora
+            ? `${schemaLabel.toUpperCase()}${uiLabel ? ` · ${uiLabel.toUpperCase()}` : ""}`
+            : "LOCAL / FOLDER"}
         </span>
         <button
           type="button"
@@ -54,12 +75,36 @@ export function ProjectCard({
         <span title={project.root}>{project.root}</span>
       </button>
 
+      <div className="tile-meta-row">
+        <span className="tile-meta-chip">{registryProvenanceLabel(project)}</span>
+        {project.has_git && (
+          <span className="tile-meta-chip git-chip" title="Local Git repository detected">
+            <GitBranch size={11} />
+            {project.git_branch || "git"}
+          </span>
+        )}
+        {(project.registry_conflict || diagCount > 0) && (
+          <span
+            className="tile-meta-chip warn-chip"
+            title={project.registry_conflict ?? `${diagCount} diagnostic note(s)`}
+          >
+            <AlertTriangle size={11} />
+            {project.registry_conflict ? "Conflict" : `${diagCount} note${diagCount === 1 ? "" : "s"}`}
+          </span>
+        )}
+      </div>
+
       <div className="tile-parts">
         {project.parts.length > 0 ? (
           project.parts.map(part => (
             <span
               key={part.kind}
               className={part.available ? "detected" : "unknown"}
+              title={
+                part.provider
+                  ? `${part.label} (${part.provider}${part.version ? ` v${part.version}` : ""})`
+                  : part.label
+              }
             >
               <i />
               {part.label}

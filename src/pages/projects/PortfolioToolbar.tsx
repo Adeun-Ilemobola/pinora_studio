@@ -1,6 +1,7 @@
 import { ArrowDownAZ, LayoutGrid, List, Search } from "lucide-react";
+import type { PortfolioFilter } from "@/services/projects";
 
-export type PortfolioFilter = "all" | "pinora" | "folder" | "attention";
+export type { PortfolioFilter };
 export type PortfolioSort = "name" | "favorites";
 
 export interface PortfolioToolbarProps {
@@ -33,7 +34,7 @@ export function PortfolioToolbar({
         <Search size={16} />
         <input
           aria-label="Search projects"
-          placeholder="Find a project, path, or tag…"
+          placeholder="Find a project, path, provider, or tag…"
           value={search}
           onChange={event => onSearchChange(event.target.value)}
         />
@@ -44,10 +45,25 @@ export function PortfolioToolbar({
         value={filter}
         onChange={event => onFilterChange(event.target.value as PortfolioFilter)}
       >
-        <option value="all">All types & states</option>
-        <option value="pinora">Pinora projects</option>
-        <option value="folder">Local folders</option>
-        <option value="attention">Needs attention</option>
+        <option value="all">All projects</option>
+        <optgroup label="Metadata & Schema">
+          <option value="pinora">All Pinora projects</option>
+          <option value="modern">Modern (Schema v2)</option>
+          <option value="legacy">Legacy (Schema v1)</option>
+          <option value="folder">Local folders</option>
+        </optgroup>
+        <optgroup label="Components & UI">
+          <option value="firmware">Has firmware</option>
+          <option value="gpui">GPUI desktop UI</option>
+          <option value="tauri">Tauri desktop UI</option>
+        </optgroup>
+        <optgroup label="Origin & Health">
+          <option value="registered">CLI registered</option>
+          <option value="studio_only">Studio catalog only</option>
+          <option value="healthy">Healthy configuration</option>
+          <option value="attention">Needs attention</option>
+          <option value="missing">Missing location</option>
+        </optgroup>
       </select>
 
       <button
